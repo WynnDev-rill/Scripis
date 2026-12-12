@@ -1,0 +1,785 @@
+package dev.scripis
+
+import android.os.Bundle
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+private val Ink = Color(0xfff3f6ff)
+private val Muted = Color(0xffc1bfc6)
+private val Background = Color(0xff121214)
+private val Panel = Color(0xff252527)
+private val Mint = Color(0xff9cf3ce)
+private val Line = Color(0xff414144)
+private val Red = Color(0xffffa9b1)
+private val CardShape = RoundedCornerShape(22.dp)
+private val CardGradient = Brush.horizontalGradient(
+    listOf(Color(0xff332948), Color(0xff202e4a), Color(0xff153e41))
+)
+
+private val ScripisColors = darkColorScheme(
+    primary = Mint, onPrimary = Background, background = Background, onBackground = Ink,
+    surface = Panel, onSurface = Ink, onSurfaceVariant = Muted, error = Red,
+    secondaryContainer = Mint, onSecondaryContainer = Background, outline = Line
+)
+
+class MainActivity : PackageActivity() {
+    private var state by mutableStateOf<ScreenState?>(null)
+    private var updateMessage by mutableStateOf("Cari versi stabil terbaru")
+    override fun updateResult(result: String) { updateMessage = result }
+    private var available by mutableStateOf<Pair<String, String>?>(null)
+    private var release by mutableStateOf<Pair<String, String>?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val darkBar = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = darkBar, navigationBarStyle = darkBar)
+        setContent {
+            MaterialTheme(colorScheme = ScripisColors) {
+                state?.let { Screen(it) }
+                release?.let { (tag, url) ->
+                    Confirm(
+                        title = "Pembaruan ${tag}",
+                        detail = "Buka GitHub Releases untuk mengunduh APK pembaruan.",
+                        confirm = "Buka rilis",
+                        close = { release = null },
+                        action = { browse(url) }
+                    )
+                }
+            }
+        }
+    }
+
+    override fun showState(state: ScreenState) { this.state = state }
+    override fun showRelease(tag: String, url: String) {
+        available = tag to url
+        release = available
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun Screen(state: ScreenState) {
+        var menu by remember { mutableStateOf<PackageCard?>(null) }
+        var dialog by remember { mutableStateOf<Pair<PackageCard, String>?>(null) }
+
+        val preferences = remember { getSharedPreferences("appearance", MODE_PRIVATE) }
+        var motion by remember { mutableStateOf(preferences.getBoolean("motion", true)) }
+        var compact by remember { mutableStateOf(preferences.getBoolean("compact", false)) }
+        fun save(key: String, value: Boolean) { preferences.edit().putBoolean(key, value).apply() }
+        var black by remember { mutableStateOf(preferences.getBoolean("black", false)) }
+        var colorful by remember { mutableStateOf(preferences.getBoolean("colorful", true)) }
+        var borders by remember { mutableStateOf(preferences.getBoolean("borders", true)) }
+        var automatic by remember { mutableStateOf(preferences.getBoolean("automatic", false)) }
+        var page by rememberSaveable { mutableStateOf(Page.Settings) }
+        val current = if (state.settings()) page else Page.Scripts
+        val nested = current != Page.Settings && current != Page.Scripts
+        var query by rememberSaveable { mutableStateOf("") }
+        var searching by rememberSaveable { mutableStateOf(false) }
+        var filters by remember { mutableStateOf(false) }
+        var sort by rememberSaveable { mutableIntStateOf(0) }
+        var range by rememberSaveable { mutableIntStateOf(0) }
+        var grouped by rememberSaveable { mutableStateOf(false) }
+        val listState = rememberLazyListState()
+        val settingsState = rememberLazyListState()
+        val cards = state.packages()
+        val usage = remember(cards) { cards.sumOf { it.bytes() } }
+        val rememberedLargest = remember(cards) { cards.sortedByDescending { it.bytes() }.take(5) }
+        val visible = remember(cards, query, sort, range, grouped) {
+            val filtered = cards.filter {
+                it.title().contains(query.trim(), ignoreCase = true) && when (range) {
+                    1 -> it.bytes() < 10L * 1024 * 1024
+                    2 -> it.bytes() >= 10L * 1024 * 1024
+                    else -> true
+                }
+            }
+            val ordered = when (sort) {
+                1 -> filtered.reversed()
+                2 -> filtered.sortedByDescending { it.added() }
+                3 -> filtered.sortedByDescending { it.bytes() }
+                else -> filtered
+            }
+            ordered.groupBy { if (grouped) it.title().take(1).uppercase() else "" }
+        }
+        val candidates = remember(visible) { visible.values.flatten().map { it.id() } }
+        var selection by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+        var onlySelected by rememberSaveable { mutableStateOf(false) }
+        var batchAction by remember { mutableStateOf<String?>(null) }
+        val selectedIds = remember(selection) { selection.toHashSet() }
+        val selecting = selection.isNotEmpty()
+        val focusManager = LocalFocusManager.current
+        fun clearSelection() {
+            selection = arrayListOf()
+            onlySelected = false
+            batchAction = null
+        }
+        fun toggle(id: String) {
+            focusManager.clearFocus()
+            val next = ArrayList(selection)
+            if (!next.remove(id)) next.add(id)
+            if (next.isEmpty()) clearSelection() else selection = next
+        }
+        val displayed = remember(visible, onlySelected, selectedIds) {
+            if (onlySelected) visible.mapValues { (_, group) -> group.filter { it.id() in selectedIds } }
+                .filterValues { it.isNotEmpty() } else visible
+        }
+        LaunchedEffect(query, sort, range, grouped, onlySelected) { listState.scrollToItem(0) }
+        fun closeSearch() {
+            query = ""
+            searching = false
+        }
+        fun go(target: Page) {
+            closeSearch()
+            page = target
+        }
+        BackHandler(selecting || searching || state.settings()) {
+            when {
+                selecting -> clearSelection()
+                searching -> closeSearch()
+                nested -> go(Page.Settings)
+                else -> selectTab(false)
+            }
+        }
+        Box(Modifier.fillMaxSize().background(if (black) Color.Black else Background)) {
+            if (!black) Ambient(motion)
+            Scaffold(
+                containerColor = Color.Transparent, contentColor = Ink,
+                topBar = {
+                    Column(Modifier.statusBarsPadding().padding(horizontal = 18.dp)) {
+                        AnimatedContent(searching && !selecting, label = "Pencarian") { active ->
+                            Row(Modifier.fillMaxWidth().heightIn(min = 72.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (active) {
+                                    val focus = remember { FocusRequester() }
+                                    LaunchedEffect(Unit) { focus.requestFocus() }
+                                    OutlinedTextField(query, { query = it }, Modifier.weight(1f).focusRequester(focus),
+                                        shape = CircleShape, singleLine = true,
+                                        placeholder = { Text(if (state.settings()) "Cari pengaturan" else "Cari script") },
+                                        leadingIcon = { Icon(Icons.Default.Search, null) },
+                                        trailingIcon = { IconButton(::closeSearch) { Icon(Icons.Default.Close, "Tutup pencarian") } })
+                                } else if (state.settings()) {
+                                    if (nested) IconButton({ go(Page.Settings) }) {
+                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali")
+                                    }
+                                    Text(current.title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold)
+                                    if (!nested) RoundAction("Cari pengaturan", false, { searching = true }) {
+                                        Icon(Icons.Default.Search, null)
+                                    }
+                                } else {
+                                    Image(painterResource(R.drawable.ic_launcher), null,
+                                        Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)))
+                                    Text("Scripis", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold)
+                                    if (!state.settings() && !selecting) {
+                                        RoundAction("Urutkan dan saring", sort != 0 || range != 0 || grouped,
+                                            { filters = true }) { FilterGlyph() }
+                                        RoundAction("Cari script", false, { searching = true }) {
+                                            Icon(Icons.Default.Search, null)
+                                        }
+                                        RoundAction("Pilih ZIP", true, ::pick, !state.busy()) {
+                                            Icon(Icons.Default.Add, null)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        AnimatedVisibility(state.busy()) {
+                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                        }
+                        AnimatedContent(state.status(), label = "Hasil") { message ->
+                            if (message.isNotEmpty()) Text(message,
+                                Modifier.padding(vertical = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                                color = if (state.error()) Red else Mint)
+                        }
+                    }
+                },
+                bottomBar = {
+                    AnimatedVisibility(selecting, enter = slideInVertically { it } + fadeIn(),
+                        exit = slideOutVertically { it } + fadeOut()) {
+                        val all = selectedIds.size == candidates.size
+                        SelectionPanel(selection.size, onlySelected, all,
+                            showSelection = { onlySelected = !onlySelected },
+                            selectAll = {
+                                if (all) clearSelection()
+                                else selection = ArrayList(selection + candidates.filterNot { it in selectedIds })
+                            },
+                            close = ::clearSelection,
+                            applyScripts = { batchAction = "Terapkan" },
+                            deleteScripts = { batchAction = "Hapus" })
+                    }
+                    if (!nested && !selecting) BottomTabs(state.settings()) {
+                        closeSearch()
+                        selectTab(it)
+                    }
+                }
+            ) { insets ->
+                AnimatedContent(current, Modifier.padding(insets).consumeWindowInsets(insets),
+                    transitionSpec = {
+                        val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                        (slideInHorizontally(tween(270)) { direction * it / 6 } + fadeIn(tween(240)))
+                            .togetherWith(slideOutHorizontally(tween(190)) { -direction * it / 7 } + fadeOut(tween(170)))
+                    }, label = "Halaman") { destination ->
+                    val settings = destination != Page.Scripts
+                    LazyColumn(
+                        state = when (destination) {
+                            Page.Scripts -> listState
+                            Page.Settings -> settingsState
+                            else -> rememberLazyListState()
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (compact && !settings) 7.dp else 12.dp)
+                    ) {
+                        if (settings) {
+                            val matches = { terms: String -> terms.contains(query.trim(), ignoreCase = true) }
+                            val access = when {
+                                state.shizukuAllowed() -> "Terhubung dan diizinkan"
+                                state.shizukuRunning() -> "Ketuk untuk memberi izin"
+                                else -> "Buka Shizuku untuk mengaktifkan akses"
+                            }
+                            when (destination) {
+                                Page.Settings -> {
+                                    val groups = listOf(
+                                        Group("Umum", "Tampilan warna gerakan latar tema daftar ringkas garis tepi hitam ukuran kartu", Icons.Default.Settings),
+                                        Group("Pemasangan", "Akses izin Shizuku", Icons.Default.Lock),
+                                        Group("Pembaruan", "Periksa pembaruan otomatis versi GitHub rilis", Icons.Default.Refresh),
+                                        Group("File", "Pengelola penyimpanan cadangan ekspor unduh pulihkan ZIP", Icons.AutoMirrored.Filled.List),
+                                        Group("Tentang", "Scripis bantuan info catatan perubahan kredit versi", Icons.Default.Info)
+                                    ).filter { matches(it.title + " " + it.terms) }
+                                    if (groups.isEmpty()) item { Text("Pengaturan tidak ditemukan", color = Muted) }
+                                    items(groups, key = { it.title }) { group ->
+                                        Section(group.title, group.icon) {
+                                            when (group.title) {
+                                                "Umum" -> Entry(Icons.Default.Settings, "Tampilan", "Tema, warna kartu, dan animasi") { go(Page.Look) }
+                                                "Pemasangan" -> Entry(Icons.Default.Lock, "Akses Shizuku", access,
+                                                    enabled = !state.busy(), action = if (state.shizukuAllowed()) null else ::openShizuku)
+                                                "Pembaruan" -> {
+                                                    Entry(Icons.Default.Refresh, "Periksa pembaruan", updateMessage,
+                                                        enabled = !state.busy()) { checkUpdate(false) }
+                                                    OptionSwitch(Icons.Default.Notifications, "Pemeriksaan otomatis",
+                                                        "Sekali sehari saat aplikasi dibuka", automatic) {
+                                                        automatic = it
+                                                        save("automatic", it)
+                                                        if (it) checkUpdate(false)
+                                                    }
+                                                }
+                                                "File" -> Entry(Icons.AutoMirrored.Filled.List, "Pengelola penyimpanan",
+                                                    "${cards.size} script · ${sizeLabel(usage)} · Ekspor dan pulihkan") { go(Page.Storage) }
+                                                "Tentang" -> {
+                                                    Entry(Icons.Default.Info, "Scripis", "Versi ${BuildConfig.VERSION_NAME}") { go(Page.About) }
+                                                    Entry(Icons.Default.AccountCircle, "Bantuan & info", "Panduan, perubahan, dan kredit") { go(Page.Help) }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                Page.Storage -> {
+                                    item {
+                                        Column(Modifier.fillMaxWidth().clip(CardShape).background(Panel).padding(20.dp),
+                                            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Text(sizeLabel(usage), style = MaterialTheme.typography.headlineMedium,
+                                                fontWeight = FontWeight.Bold)
+                                            Text("Digunakan oleh ${cards.size} script", color = Muted)
+                                            if (usage > 0) {
+                                                val small = cards.filter { it.bytes() < 10485760 }.sumOf { it.bytes() }
+                                                LinearProgressIndicator(progress = { small.toFloat() / usage },
+                                                    modifier = Modifier.fillMaxWidth().height(10.dp).clip(CircleShape),
+                                                    color = Color(0xff89b5ff), trackColor = Color(0xffca9aed))
+                                                Text("Di bawah 10 MiB   ·   ${sizeLabel(small)}", color = Color(0xffa6c8ff))
+                                                Text("10 MiB ke atas   ·   ${sizeLabel(usage - small)}", color = Color(0xffe3baff))
+                                            }
+                                        }
+                                    }
+                                    item { Section("Koleksi script", Icons.AutoMirrored.Filled.List) {
+                                        Entry(Icons.Default.KeyboardArrowDown, "Unduh semua script",
+                                            "Simpan seluruh koleksi dalam satu ZIP", !state.busy() && cards.isNotEmpty(), ::exportBackup)
+                                        Entry(Icons.Default.KeyboardArrowUp, "Pulihkan dari ZIP",
+                                            "Tambahkan script dari ekspor Scripis. ID yang sudah ada dilewati.",
+                                            !state.busy(), ::restoreBackup)
+                                    } }
+                                    if (cards.isNotEmpty()) {
+                                        item { Text("Script terbesar", color = Muted) }
+                                        items(rememberedLargest, key = { it.id() }) { card ->
+                                            Surface(shape = CardShape, color = Panel) {
+                                                Entry(Icons.AutoMirrored.Filled.List, card.title(), sizeLabel(card.bytes()), !state.busy()) {
+                                                    menu = card
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                Page.Look -> {
+                                    item { Section("Tema", Icons.Default.Settings) {
+                                        OptionSwitch(Icons.Default.Star, "Hitam pekat", "Gunakan latar hitam polos", black) {
+                                            black = it
+                                            save("black", it)
+                                        }
+                                        OptionSwitch(Icons.Default.Face, "Gerakan latar",
+                                            if (black) "Tersedia pada tema gelap" else "Gerakan lembut di belakang konten",
+                                            motion && !black, !black) {
+                                            motion = it
+                                            save("motion", it)
+                                        }
+                                    } }
+                                    item { Section("Daftar script", Icons.AutoMirrored.Filled.List) {
+                                        OptionSwitch(Icons.AutoMirrored.Filled.List, "Daftar ringkas", "Perkecil jarak antarkartu", compact) {
+                                            compact = it
+                                            save("compact", it)
+                                        }
+                                        OptionSwitch(Icons.Default.CheckCircle, "Garis tepi", "Tampilkan batas pada kartu", borders) {
+                                            borders = it
+                                            save("borders", it)
+                                        }
+                                        OptionSwitch(Icons.Default.Favorite, "Warna kartu", "Gunakan gradasi untuk setiap script", colorful) {
+                                            colorful = it
+                                            save("colorful", it)
+                                        }
+                                    } }
+                                    item {
+                                        PackageRow(PackageCard("preview", "Pratinjau script", 7864320, 0), false,
+                                            compact, Modifier, colorful, borders) {}
+                                    }
+                                }
+                                Page.About -> item {
+                                    Column(Modifier.fillMaxWidth().padding(vertical = 32.dp, horizontal = 16.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                        Image(painterResource(R.drawable.ic_launcher), null, Modifier.size(82.dp).clip(CardShape))
+                                        Heading("Scripis")
+                                        Text("Versi ${BuildConfig.VERSION_NAME}", color = Muted)
+                                        Text("Pengelola script Mobile Legends untuk menyiapkan ZIP, menyimpan koleksi, dan menerapkan script melalui Shizuku.",
+                                            textAlign = TextAlign.Center)
+                                        OutlinedButton({ browse(Releases.PAGE) }) { Text("GitHub Releases") }
+                                        TextButton({ browse("https://github.com/WynnDev-rill/Scripis") }) { Text("Repositori Scripis") }
+                                    }
+                                }
+                                Page.Help -> {
+                                    item { Section("Panduan", Icons.Default.Info) {
+                                        Entry(Icons.Default.Add, "Impor script", "Ketuk + di tab Script dan pilih ZIP. Scripis merapikan salinan paket.")
+                                        Entry(Icons.Default.PlayArrow, "Terapkan script", "Tutup game, jalankan Shizuku, lalu ketuk ⋮ pada script dan pilih Terapkan Script.")
+                                        Entry(Icons.Default.Refresh, "Pindahkan koleksi", "Ekspor ZIP di Pengelola penyimpanan, lalu pulihkan ZIP utuh di perangkat lain.")
+                                    } }
+                                    item { Section("Proyek", Icons.Default.Star) {
+                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.4 mendukung pemilihan beberapa script, penerapan berurutan, dan penghapusan sekaligus.")
+                                        Entry(Icons.Default.AccountCircle, "Kredit", "WynnDev-rill · Kotlin · Jetpack Compose · Material 3")
+                                        Entry(Icons.Default.Lock, "Shizuku API", "RikkaApps · Lisensi MIT") { browse("https://github.com/RikkaApps/Shizuku-API") }
+                                    } }
+                                }
+                                Page.Scripts -> Unit
+                            }
+                        } else {
+                            item {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Heading("Script")
+                                    Spacer(Modifier.weight(1f))
+                                    Text("${displayed.values.sumOf { it.size }} dari ${cards.size}", color = Muted)
+                                }
+                            }
+                            available?.let { (tag, link) ->
+                                item {
+                                    Surface(onClick = { browse(link) }, shape = CardShape, color = Color(0xff4b2932)) {
+                                        Entry(Icons.Default.Refresh, "Scripis $tag tersedia", "Buka rilis untuk memperbarui aplikasi")
+                                    }
+                                }
+                            }
+                            if (cards.isEmpty()) item {
+                                Column(Modifier.fillMaxWidth().gradientCard().padding(22.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text("Belum ada script", style = MaterialTheme.typography.titleLarge)
+                                    Text("Pilih ZIP dari perangkat untuk menyiapkan script Mobile Legends.")
+                                    Button(::pick, enabled = !state.busy()) { Text("Pilih ZIP") }
+                                }
+                            } else if (visible.isEmpty()) item {
+                                Text("Script tidak ditemukan", color = Muted)
+                                TextButton({ query = ""; range = 0 }) { Text("Tampilkan semua") }
+                            }
+                            displayed.forEach { (letter, group) ->
+                                if (letter.isNotEmpty()) item("group-$letter") {
+                                    Text(letter, color = Mint, fontWeight = FontWeight.Bold)
+                                }
+                                items(group, key = { it.id() }) { card ->
+                                    PackageRow(card, !state.busy(), compact, Modifier.animateItem(), colorful, borders,
+                                        selecting = selecting, checked = card.id() in selectedIds,
+                                        longPress = { toggle(card.id()) }) {
+                                        if (selecting) toggle(card.id()) else menu = card
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        batchAction?.let { action ->
+            val deleting = action == "Hapus"
+            val names = cards.associate { it.id() to it.title() }
+            val preview = selection.take(4).mapIndexed { i, id -> "${i + 1}. ${names[id]}" }.joinToString("\n")
+            val suffix = if (selection.size > 4) "\n+ ${selection.size - 4} lainnya" else ""
+            val detail = if (deleting) "Hanya salinan dalam koleksi Scripis yang akan dihapus."
+                else "Tutup Mobile Legends. Script diterapkan sesuai urutan pilihan. Jika jalur sama, file terakhir menggantikan file sebelumnya."
+            Confirm("$action ${selection.size} script?", "$detail\n\n$preview$suffix", action,
+                { batchAction = null }, deleting) {
+                val ids = selection.toList()
+                clearSelection()
+                closeSearch()
+                if (deleting) deleteScripts(ids) else requestApply(ids)
+            }
+        }
+        if (filters) ModalBottomSheet(onDismissRequest = { filters = false }, containerColor = Panel) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Urutkan dan saring", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    IconButton({ sort = 0; range = 0; grouped = false }) { Icon(Icons.Default.Refresh, "Atur ulang") }
+                    IconButton({ filters = false }) { Icon(Icons.Default.Close, "Tutup") }
+                }
+                ChoiceLine(Icons.AutoMirrored.Filled.List, "Urutkan", listOf("A–Z", "Z–A", "Terbaru", "Terbesar"), sort) { sort = it }
+                ChoiceLine(Icons.Default.Search, "Ukuran", listOf("Semua", "< 10 MiB", "≥ 10 MiB"), range) { range = it }
+                ChoiceLine(Icons.Default.Star, "Kelompok", listOf("Tidak ada", "Huruf awal"), if (grouped) 1 else 0) { grouped = it == 1 }
+            }
+        }
+
+        menu?.let { card ->
+            ModalBottomSheet(onDismissRequest = { menu = null }, containerColor = Panel) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(start = 18.dp, end = 18.dp, bottom = 20.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                            Text(card.title(), style = MaterialTheme.typography.titleMedium, maxLines = 2,
+                                overflow = TextOverflow.Ellipsis)
+                            Text("Siap pakai · ${sizeLabel(card.bytes())}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        RoundAction("Tutup", false, { menu = null }) { Icon(Icons.Default.Close, null) }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    fun choose(action: String) {
+                        menu = null
+                        dialog = card to action
+                    }
+                    ActionLine(Icons.Default.PlayArrow, "Terapkan Script") { choose("Terapkan Script") }
+                    ActionLine(Icons.Default.Edit, "Ubah nama") { choose("Ubah nama") }
+                    HorizontalDivider(color = Line)
+                    ActionLine(Icons.Default.Delete, "Hapus", Red) { choose("Hapus") }
+                }
+            }
+        }
+
+        dialog?.let { (card, action) ->
+            val close = { dialog = null }
+            when (action) {
+                "Terapkan Script" -> Confirm("Terapkan Script?",
+                    "Tutup Mobile Legends terlebih dahulu. File tujuan dengan nama yang sama akan diganti.",
+                    "Terapkan", close) { requestApply(listOf(card.id())) }
+                "Hapus" -> Confirm("Hapus paket?", "Salinan “${card.title()}” akan dihapus dari Scripis.",
+                    "Hapus", close, destructive = true) { deleteScripts(listOf(card.id())) }
+                "Ubah nama" -> RenameDialog(card, close)
+            }
+        }
+    }
+
+    @Composable
+    private fun RenameDialog(card: PackageCard, close: () -> Unit) {
+        var value by remember(card.id()) { mutableStateOf(card.title()) }
+        AlertDialog(
+            onDismissRequest = close,
+            title = { Text("Ubah nama") },
+            text = { OutlinedTextField(value, { if (it.length <= 100) value = it },
+                label = { Text("Nama paket") }, singleLine = true) },
+            dismissButton = { TextButton(close) { Text("Batal") } },
+            confirmButton = {
+                TextButton({ rename(card.id(), value); close() }, enabled = value.isNotBlank()) {
+                    Text("Simpan")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun Heading(text: String) {
+    Text(text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+}
+
+private fun Modifier.gradientCard() = clip(CardShape).background(CardGradient).border(1.dp, Line, CardShape)
+
+@Composable
+private fun Ambient(motion: Boolean) {
+    val phase = if (motion && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+        rememberInfiniteTransition(label = "Latar").animateFloat(0f, 1f,
+            infiniteRepeatable(tween(18000, easing = LinearEasing), RepeatMode.Reverse), label = "Cahaya")
+    } else null
+    Canvas(Modifier.fillMaxSize()) {
+        val t = phase?.value ?: 0.4f
+        drawCircle(Color(0xff1c1b1f), size.width * .68f, Offset(size.width * (t * .5f - .2f), size.height * .18f))
+        drawCircle(Color(0xff181c1e), size.width * .8f, Offset(size.width * 1.2f, size.height * (.55f + t * .3f)))
+    }
+}
+
+@Composable
+private fun BottomTabs(settings: Boolean, select: (Boolean) -> Unit) {
+    val position by animateFloatAsState(if (settings) 1f else 0f, spring(stiffness = 450f), label = "Tab")
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 10.dp, horizontal = 24.dp),
+        contentAlignment = Alignment.Center) {
+        BoxWithConstraints(Modifier.widthIn(max = 340.dp).fillMaxWidth().clip(CircleShape)
+            .background(Panel).border(1.dp, Line, CircleShape).padding(5.dp)) {
+            val half = maxWidth / 2
+            Box(Modifier.matchParentSize().offset { IntOffset((half.toPx() * position).roundToInt(), 0) }) {
+                Box(Modifier.width(half).fillMaxHeight().background(Mint, CircleShape))
+            }
+            Row(Modifier.selectableGroup()) {
+                for (tab in listOf(false, true)) {
+                    val color by animateColorAsState(if (settings == tab) Background else Muted, label = "Warna tab")
+                    Column(Modifier.weight(1f).clip(CircleShape).selectable(settings == tab,
+                        role = Role.Tab, onClick = { select(tab) }).padding(vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(if (tab) Icons.Default.Settings else Icons.AutoMirrored.Filled.List, null, tint = color)
+                        Text(if (tab) "Pengaturan" else "Script", color = color,
+                            style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoundAction(title: String, active: Boolean, click: () -> Unit, enabled: Boolean = true,
+                        content: @Composable () -> Unit) {
+    FilledIconButton(click, Modifier.size(48.dp).semantics { contentDescription = title }, enabled,
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = if (active) Mint else Panel, contentColor = if (active) Background else Ink)) {
+        content()
+    }
+}
+
+@Composable
+private fun FilterGlyph() {
+    val color = LocalContentColor.current
+    Canvas(Modifier.size(20.dp)) {
+        for (i in 0..2) {
+            val y = size.height * (.2f + i * .3f)
+            drawLine(color, Offset(0f, y), Offset(size.width * (1f - i * .3f), y),
+                2.dp.toPx(), StrokeCap.Round)
+        }
+    }
+}
+
+private enum class Page(val title: String) {
+    Scripts("Script"), Settings("Pengaturan"), Look("Tampilan"), Storage("Pengelola penyimpanan"),
+    About("Scripis"), Help("Bantuan & info")
+}
+
+private data class Group(val title: String, val terms: String, val icon: ImageVector)
+
+@Composable
+private fun Entry(icon: ImageVector, title: String, detail: String, enabled: Boolean = true,
+                  action: (() -> Unit)? = null) {
+    val clickable = if (action == null) Modifier else Modifier.clickable(enabled = enabled, onClick = action)
+    Row(Modifier.fillMaxWidth().then(clickable).padding(horizontal = 16.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Icon(icon, null, Modifier.size(22.dp), tint = if (enabled) Ink else Muted)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = if (enabled) Ink else Muted)
+            Text(detail, color = Muted, style = MaterialTheme.typography.bodySmall)
+        }
+        if (action != null) Icon(Icons.Default.KeyboardArrowRight, null, tint = Muted)
+    }
+}
+
+@Composable
+private fun OptionSwitch(icon: ImageVector, title: String, detail: String, checked: Boolean,
+                         enabled: Boolean = true, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().toggleable(checked, enabled, Role.Switch, change).padding(end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { Entry(icon, title, detail, enabled) }
+        Switch(checked, null, enabled = enabled,
+            thumbContent = { Icon(if (checked) Icons.Default.Check else Icons.Default.Close, null, Modifier.size(15.dp)) },
+            colors = SwitchDefaults.colors(checkedTrackColor = Ink, checkedThumbColor = Background,
+                checkedIconColor = Ink, uncheckedTrackColor = Line, uncheckedThumbColor = Muted))
+    }
+}
+
+@Composable
+private fun ActionLine(icon: ImageVector, title: String, color: Color = Ink, click: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = click).heightIn(min = 56.dp).padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = color)
+        Text(title, color = color)
+    }
+}
+
+@Composable
+private fun ChoiceLine(icon: ImageVector, label: String, choices: List<String>, index: Int, select: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().clickable { expanded = true }.heightIn(min = 58.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(icon, null)
+        Text(label, Modifier.weight(1f))
+        Box {
+            Text(choices[index], color = Muted)
+            DropdownMenu(expanded, { expanded = false }) {
+                choices.forEachIndexed { i, title ->
+                    DropdownMenuItem(text = { Text(title) }, onClick = { select(i); expanded = false },
+                        trailingIcon = { if (index == i) Icon(Icons.Default.Check, null) })
+                }
+            }
+        }
+        Icon(Icons.Default.KeyboardArrowDown, null)
+    }
+}
+
+@Composable
+private fun Section(title: String, icon: ImageVector, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(icon, null, Modifier.size(18.dp), tint = Muted)
+            Text(title, color = Muted, style = MaterialTheme.typography.titleSmall)
+        }
+        Column(Modifier.fillMaxWidth().clip(CardShape).background(Panel), verticalArrangement = Arrangement.spacedBy(2.dp), content = content)
+    }
+}
+
+private fun sizeLabel(bytes: Long) = when {
+    bytes < 1024 -> "$bytes B"
+    bytes < 1048576 -> "%.1f KiB".format(bytes / 1024.0)
+    else -> "%.1f MiB".format(bytes / 1048576.0)
+}
+
+@Composable
+private fun PackageRow(card: PackageActivity.PackageCard, enabled: Boolean, compact: Boolean,
+                       modifier: Modifier, colorful: Boolean, borders: Boolean,
+                       selecting: Boolean = false, checked: Boolean = false,
+                       longPress: (() -> Unit)? = null, open: () -> Unit) {
+    val accent = listOf(0xff852a55, 0xff5b4097, 0xff934030, 0xff29605e, 0xff485a96)
+        .map { Color(it) }[(card.id().hashCode() and Int.MAX_VALUE) % 5]
+    val brush = remember(accent) { Brush.horizontalGradient(listOf(accent, Color(0xff253654), Color(0xff10565c))) }
+    val opacity by animateFloatAsState(if (selecting && !checked) .58f else 1f, label = "Pilihan")
+    Row(modifier.fillMaxWidth().alpha(opacity).clip(CardShape)
+        .semantics { if (selecting) selected = checked }
+        .then(if (colorful) Modifier.background(brush) else Modifier.background(Panel))
+        .then(if (borders) Modifier.border(1.dp, Color(0x33ffffff), CardShape) else Modifier)
+        .combinedClickable(enabled = enabled, onClickLabel = if (selecting) "Ubah pilihan" else "Buka opsi", onLongClickLabel = "Pilih script",
+            onLongClick = longPress, onClick = open).padding(start = 14.dp, end = 4.dp,
+            top = if (compact) 6.dp else 14.dp, bottom = if (compact) 6.dp else 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(if (compact) 38.dp else 48.dp).background(Color(0x44ffffff), CircleShape)
+            .border(1.dp, Color(0x50ffffff), CircleShape), contentAlignment = Alignment.Center) {
+            Text(card.title().take(1).uppercase(), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(card.title(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis)
+            Text("Siap pakai  ·  ${sizeLabel(card.bytes())}", color = Color(0xffdcf4f4),
+                style = MaterialTheme.typography.labelMedium)
+        }
+        if (selecting) {
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(26.dp).border(2.dp, if (checked) Ink else Muted, CircleShape)
+                    .background(if (checked) Ink else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
+                    if (checked) Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = Background)
+                }
+            }
+        } else {
+            IconButton(open, enabled = enabled) { Icon(Icons.Default.MoreVert, "Opsi ${card.title()}") }
+        }
+    }
+}
+
+@Composable
+private fun SelectionPanel(
+    count: Int,
+    onlySelected: Boolean,
+    allSelected: Boolean,
+    showSelection: () -> Unit,
+    selectAll: () -> Unit,
+    close: () -> Unit,
+    applyScripts: () -> Unit,
+    deleteScripts: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+        .background(Brush.verticalGradient(listOf(Color(0xff203036), Background)))
+        .navigationBarsPadding().padding(horizontal = 18.dp, vertical = 8.dp)) {
+        Box(Modifier.align(Alignment.CenterHorizontally).size(32.dp, 4.dp).background(Line, CircleShape))
+        Row(Modifier.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("$count dipilih", Modifier.weight(1f), fontWeight = FontWeight.Bold)
+            RoundAction(if (onlySelected) "Tampilkan semua" else "Lihat pilihan", onlySelected, showSelection) {
+                Icon(Icons.AutoMirrored.Filled.List, null)
+            }
+            RoundAction(if (allSelected) "Batalkan semua" else "Pilih semua yang terlihat", allSelected, selectAll) {
+                Icon(Icons.Default.Done, null)
+            }
+            RoundAction("Keluar dari mode pilihan", false, close) { Icon(Icons.Default.Close, null) }
+        }
+        ActionLine(Icons.Default.PlayArrow, "Terapkan $count script", Mint, applyScripts)
+        HorizontalDivider(color = Line)
+        ActionLine(Icons.Default.Delete, "Hapus $count script", Red, deleteScripts)
+    }
+}
+
+@Composable
+private fun Confirm(title: String, detail: String, confirm: String, close: () -> Unit,
+                    destructive: Boolean = false, action: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(title) },
+        text = { Text(detail, Modifier.verticalScroll(rememberScrollState())) },
+        dismissButton = { TextButton(close) { Text("Batal") } },
+        confirmButton = {
+            TextButton({ close(); action() }) {
+                Text(confirm, color = if (destructive) Red else Mint)
+            }
+        }
+    )
+}

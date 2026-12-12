@@ -33,3 +33,10 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# Private release material and local tooling
+*.p12
+*.pem
+*.password
+signing.properties
+__pycache__/

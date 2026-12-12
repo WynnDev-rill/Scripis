@@ -1,1 +1,120 @@
-# Scripis
+<p align="center">
+  <img src="docs/images/icon.svg" width="88" alt="">
+</p>
+
+<h1 align="center">Scripis</h1>
+
+<p align="center">
+  Kelola, terapkan, dan pindahkan koleksi script ZIP Mobile Legends di Android.
+</p>
+
+<p align="center">
+  <a href="https://github.com/WynnDev-rill/Scripis/releases/latest"><strong>Unduh rilis terbaru</strong></a>
+  · <a href="#mulai">Panduan</a>
+  · <a href="#format-zip">Format ZIP</a>
+  · <a href="#build-dan-tes">Build</a>
+  · <a href="https://github.com/WynnDev-rill/Scripis/issues">Laporkan masalah</a>
+</p>
+
+Scripis membuat salinan privat dari ZIP dan melengkapi struktur folder secara lokal. Isi setiap file dipertahankan. Pencarian, filter ukuran, dan pengelompokan membantu mengelola koleksi. Shizuku diperlukan saat menerapkan script.
+
+<p align="center">
+  <img src="docs/images/settings.png" width="31%" alt="Pengaturan Scripis">
+  <img src="docs/images/storage.png" width="31%" alt="Pengelola penyimpanan">
+</p>
+
+## Mulai
+
+Gunakan Android 8.0 atau lebih baru. Unduh APK melalui [GitHub Releases](https://github.com/WynnDev-rill/Scripis/releases/latest), lalu buka berkas di perangkat. Untuk memperbarui, pasang APK di atas versi lama. Ikuti [panduan resmi Shizuku](https://shizuku.rikka.app/guide/setup/) untuk mengaktifkan layanan.
+
+1. Buka **Script → Pilih ZIP** dan pilih paket yang sudah ada di perangkat.
+2. Tunggu status **Siap pakai**. ZIP asli hanya dibaca dan byte file di dalamnya dipertahankan.
+3. Jalankan Shizuku, lalu izinkan Scripis di **Pengaturan** atau ketika menerapkan paket.
+4. Tutup Mobile Legends. Ketuk **⋮**, pilih **Terapkan Script**, lalu konfirmasi penggantian file yang memiliki jalur sama.
+
+Scripis memerlukan akses tulis Shizuku ke `Android/data/com.mobile.legends` milik pengguna Android saat ini. Jalankan Mobile Legends setidaknya sekali untuk membuat foldernya. Dukungan akses bergantung pada versi Android, cara Shizuku dijalankan, dan batasan perangkat. Aplikasi menampilkan hasil penerapan.
+
+## Pilih beberapa script
+
+Tekan lama kartu pertama, lalu ketuk kartu lain. Tanda centang menunjukkan script yang dipilih. Gunakan ikon daftar untuk meninjau pilihan, tanda centang di panel bawah untuk memilih seluruh hasil pencarian atau filter, dan **×** untuk keluar.
+
+- **Terapkan** memproses script satu per satu sesuai urutan pilihan. Pilih semua menambahkan sisa script sesuai urutan tampilan. Jika dua file memiliki jalur sama, file dari script terakhir akan digunakan.
+- Jika satu script gagal, pemrosesan berhenti. Script yang selesai sebelumnya tetap terpasang. Periksa jumlah yang berhasil sebelum mencoba kembali.
+- **Hapus** menghapus salinan yang dipilih dari koleksi Scripis. ZIP asli dan file yang telah diterapkan tetap tersimpan.
+
+## Koleksi dan cadangan
+
+- Ketuk **+** untuk mengimpor ZIP. Gunakan kaca pembesar untuk mencari nama script dan ikon garis untuk mengurutkan, menyaring ukuran, atau mengelompokkan menurut huruf awal.
+- Di **Pengaturan → Pengelola penyimpanan → Unduh semua script**, pilih lokasi tujuan. Seluruh koleksi termasuk script yang tersembunyi oleh filter disimpan dalam satu ZIP. Setiap ZIP di dalamnya menggunakan ID unik dan menyimpan nama tampilan pada komentar entri.
+- Di **Pengaturan → Pengelola penyimpanan → Pulihkan dari ZIP**, pilih berkas hasil ekspor Scripis yang utuh. Pemulihan menambahkan paket ke koleksi tanpa menerapkannya ke game. ID yang sudah ada dilewati. Dua ID berbeda dengan nama sama tetap terpisah.
+- Batas cadangan adalah 8 GiB total ukuran ZIP script. Sediakan ruang untuk salinan sementara dan script yang dipulihkan. Data aplikasi lain seperti preferensi tampilan disimpan di perangkat.
+
+## Pengaturan
+
+Gunakan ikon pencarian untuk menemukan kelompok pengaturan. **Tampilan** mengatur tema hitam, animasi latar, kepadatan daftar, gradasi dan garis tepi kartu. **Pengelola penyimpanan** merangkum ukuran salinan ZIP, membandingkan dua kelompok ukuran, dan menampilkan lima script terbesar.
+
+**Periksa pembaruan** memeriksa tujuan pengalihan HTTPS dari halaman GitHub Releases terbaru. Jika belum ada rilis, hasilnya ditampilkan di baris pemeriksaan. Opsi **Pemeriksaan otomatis** menjalankan pemeriksaan saat membuka aplikasi setelah 24 jam sejak pemeriksaan berhasil. Unduhan dan pemasangan tetap memerlukan tindakan pengguna.
+
+## Format ZIP
+
+| Isi ZIP | Tujuan relatif dalam folder game |
+| --- | --- |
+| `files/Resources/example.bin` | `files/Resources/example.bin` |
+| `com.mobile.legends/files/Resources/example.bin` | `files/Resources/example.bin` |
+| `Nama Paket/Android/data/com.mobile.legends/files/Resources/example.bin` | `files/Resources/example.bin` |
+
+Paket aset dengan salah satu folder `Art`, `UI`, atau `Audio` bisa langsung diimpor, termasuk dalam folder pembungkus. Scripis melengkapi induk `files/dragon2017/assets/` dan membuat folder kategori yang belum ada sebagai direktori kosong. Jalur di bawah kategori tetap dipertahankan. Contohnya, `Art/skin.bin` menjadi `files/dragon2017/assets/Art/skin.bin`, dan `files/assets/UI/item.bin` menjadi `files/dragon2017/assets/UI/item.bin`.
+
+File yang sudah berada langsung di dalam `assets/` tetap berada di folder aset, sehingga Scripis tidak menebak kategorinya. Semua file harus berasal dari satu folder pembungkus. Arsip kosong, struktur ambigu, entri yang bertabrakan, dan jalur keluar folder ditolak. Batas isi 512 MiB dan maksimal 20.000 entri. Salinan dan nama di Scripis terpisah dari ZIP asli.
+
+Penerapan memvalidasi paket lagi, menyiapkan file dan memeriksa konflik terlebih dahulu. Penerapan mencoba memulihkan file sebelumnya jika penyalinan gagal. Hindari menghentikan Shizuku atau perangkat selama penyalinan.
+
+## Build dan tes
+
+Pasang JDK 17 atau lebih baru, Android SDK Platform 35, Build Tools 35.0.0, dan Platform Tools. Set `ANDROID_HOME` ke lokasi SDK Android. Gradle Wrapper memverifikasi checksum distribusinya.
+
+```sh
+./gradlew :app:assembleRelease :app:lintRelease :app:testReleaseUnitTest
+```
+
+Untuk uji perangkat, impor paket sintetis dengan jalur `files/ScripisSmoke/check.txt`, periksa status paket dan menu, lalu uji penyalinan dengan Shizuku. Gunakan perangkat uji agar hasil tidak bercampur dengan data game harian.
+
+## Verifikasi unduhan
+
+Bandingkan SHA-256 APK dengan nilai di catatan rilis. Sertifikat penandatanganan untuk `dev.scripis` memiliki sidik jari SHA-256 berikut.
+
+```text
+d504620d0e54dbdf33d07a6aa27f044305c68ec990d10babe6ea41e6be7c7838
+```
+
+<details>
+<summary>Penandatanganan untuk pengelola rilis</summary>
+
+
+Pulihkan `scripis-release.p12` dan file sandinya ke lokasi privat di luar repo, lalu gunakan alias `scripis-release`. Android menerima pembaruan di tempat jika ID aplikasi dan sertifikat penandatanganan sama serta versionCode meningkat.
+
+```sh
+"$ANDROID_HOME/build-tools/35.0.0/zipalign" -P 16 -f 4 \
+  app/build/outputs/apk/release/app-release-unsigned.apk /tmp/scripis-aligned.apk
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
+  --ks /lokasi-privat/scripis-release.p12 --ks-key-alias scripis-release \
+  --ks-pass file:/lokasi-privat/scripis-keystore.password \
+  --out Scripis.apk /tmp/scripis-aligned.apk
+"$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs Scripis.apk
+```
+
+Buat GitHub Release publik dengan tag stabil `vMAJOR.MINOR.PATCH` yang cocok dengan `versionName`, lalu unggah APK bertanda tangan. **Pengaturan → Periksa pembaruan** membaca rilis stabil terbaru dari repo ini. Pengguna mengunduh APK melalui halaman rilis dan mengonfirmasi instalasi lewat Android.
+
+Simpan arsip kunci dan sandi di lokasi aman yang terpisah. Jangan unggah keduanya ke GitHub.
+
+</details>
+
+## Kontribusi
+
+Sertakan versi Scripis, Android, dan Shizuku, langkah reproduksi, serta hasil yang diharapkan dalam laporan masalah. Untuk masalah ZIP, sertakan contoh struktur folder dengan nama file sintetis. Jalankan build, lint, dan tes sebelum membuka pull request.
+
+## Komponen dan aset
+
+- Kotlin, Jetpack Compose dan Material 3 untuk antarmuka, Android Storage Access Framework untuk pemilih ZIP, serta Java untuk pemrosesan arsip dan integrasi layanan.
+- [Shizuku API](https://github.com/RikkaApps/Shizuku-API) 13.1.5. Lisensi MIT.
+- Ikon Scripis dan palet asli. Skill [Ponytail](https://github.com/DietrichGebert/Ponytail) dan [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) ada di `.agents/skills`.

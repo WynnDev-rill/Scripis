@@ -1,0 +1,132 @@
+package dev.scripis;
+
+import org.junit.*;
+import org.junit.rules.TemporaryFolder;
+
+import java.io.*;
+import java.nio.file.Files;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import java.util.zip.*;
+import static org.junit.Assert.*;
+
+public class ArchiveTest {
+    @Rule public TemporaryFolder temp = new TemporaryFolder();
+
+    @Test public void normalizesWrapperAddsFoldersAndPreservesBytes() throws Exception {
+        File input = archive("Example/Android/data/com.mobile.legends/files/Resources/file.bin");
+        byte[] before = Files.readAllBytes(input.toPath());
+        File normalized = temp.newFile();
+        Archive.normalize(input, normalized);
+        assertArrayEquals(before, Files.readAllBytes(input.toPath()));
+        try (ZipFile zip = new ZipFile(normalized)) {
+            assertNotNull(zip.getEntry("files/"));
+            assertNotNull(zip.getEntry("files/Resources/"));
+            assertArrayEquals(new byte[]{0, (byte) 255, 42}, zip.getInputStream(
+                    zip.getEntry("files/Resources/file.bin")).readAllBytes());
+        }
+    }
+
+    @Test public void normalizesDragon2017AssetsWithoutChangingPayload() throws Exception {
+        for (String root : new String[]{"files/", "Contoh/files/", "Contoh/", ""}) {
+            String assets = root + "dragon2017/assets/";
+            File input = archive(assets + "Art/a", assets + "UI/b", assets + "Audio/c");
+            byte[] before = Files.readAllBytes(input.toPath());
+            File normalized = temp.newFile();
+            Archive.normalize(input, normalized);
+            assertArrayEquals(before, Files.readAllBytes(input.toPath()));
+            try (ZipFile zip = new ZipFile(normalized)) {
+                String base = "files/dragon2017/assets/";
+                assertNotNull(zip.getEntry("files/"));
+                assertNotNull(zip.getEntry(base));
+                for (String asset : new String[]{"Art/a", "UI/b", "Audio/c"}) {
+                    assertArrayEquals(new byte[]{0, (byte) 255, 42},
+                            zip.getInputStream(zip.getEntry(base + asset)).readAllBytes());
+                }
+            }
+        }
+    }
+
+    @Test public void repairsMissingParentsAndInstallsOneCategory() throws Exception {
+        String base = "files/dragon2017/assets/";
+        for (String path : new String[]{"Art/item.bin", "Folder/files/assets/Art/item.bin",
+                "com.mobile.legends/files/Art/item.bin", "dragon2017/Art/item.bin",
+                "assets/dragon2017/Art/item.bin"}) {
+            File input = archive(path);
+            byte[] original = Files.readAllBytes(input.toPath());
+            File normalized = temp.newFile();
+            Archive.normalize(input, normalized);
+            assertArrayEquals(original, Files.readAllBytes(input.toPath()));
+            var target = temp.newFolder().toPath();
+            try (var stream = new FileInputStream(normalized)) { InstallService.install(stream, target); }
+            assertArrayEquals(new byte[]{0, (byte) 255, 42},
+                    Files.readAllBytes(target.resolve(base + "Art/item.bin")));
+            assertTrue(Files.isDirectory(target.resolve(base + "UI")));
+            assertTrue(Files.isDirectory(target.resolve(base + "Audio")));
+        }
+    }
+
+    @Test public void repairsEachCategoryIndependentlyAndPreservesUnclassifiedAssetPaths() throws Exception {
+        File normalized = temp.newFile();
+        Archive.normalize(archive("Sample/Art/a", "Sample/assets/UI/b",
+                "Sample/files/Audio/c", "Sample/dragon2017/assets/other.bin"), normalized);
+        try (ZipFile zip = new ZipFile(normalized)) {
+            String base = "files/dragon2017/assets/";
+            for (String path : new String[]{"Art/a", "UI/b", "Audio/c", "other.bin"}) {
+                assertNotNull(zip.getEntry(base + path));
+            }
+        }
+    }
+
+    @Test public void refusesUnknownTraversalAmbiguousAndCollidingPaths() throws Exception {
+        rejects("unknown/file.bin");
+        rejects("files/../escape");
+        rejects("files/a", "wrapper/com.mobile.legends/files/b");
+        rejects("files/a", "files/a/b");
+        rejects("files/A/file", "files/a/another");
+        rejects("Art/a", "files/Art/a");
+        rejects("first/Art/a", "second/UI/b");
+        rejects("Audio/../escape");
+    }
+
+    @Test public void appliesOnlyPackagePathsAndReplacesExistingFile() throws Exception {
+        File zip = archive("files/new", "files/existing");
+        var target = temp.newFolder().toPath();
+        var files = Files.createDirectory(target.resolve("files"));
+        Files.write(files.resolve("existing"), "old".getBytes(UTF_8));
+        Files.write(files.resolve("untouched"), "keep".getBytes(UTF_8));
+        try (var input = new FileInputStream(zip)) { InstallService.install(input, target); }
+        assertArrayEquals(new byte[]{0, (byte) 255, 42}, Files.readAllBytes(files.resolve("existing")));
+        assertTrue(Files.isRegularFile(files.resolve("new")));
+        assertEquals("keep", new String(Files.readAllBytes(files.resolve("untouched")), UTF_8));
+    }
+
+    @Test public void leavesExistingFilesAloneOnTargetConflict() throws Exception {
+        File zip = archive("files/a", "files/z");
+        var target = temp.newFolder().toPath();
+        var files = Files.createDirectory(target.resolve("files"));
+        Files.write(files.resolve("a"), "old".getBytes(UTF_8));
+        Files.createDirectory(files.resolve("z"));
+        try (var input = new FileInputStream(zip)) {
+            assertThrows(IOException.class, () -> InstallService.install(input, target));
+        }
+        assertEquals("old", new String(Files.readAllBytes(files.resolve("a")), UTF_8));
+    }
+
+    private void rejects(String... names) throws Exception {
+        File input = archive(names);
+        File output = temp.newFile();
+        assertThrows(IOException.class, () -> Archive.normalize(input, output));
+    }
+
+    private File archive(String... names) throws IOException {
+        File file = temp.newFile();
+        try (var zip = new ZipOutputStream(new FileOutputStream(file))) {
+            for (String path : names) {
+                zip.putNextEntry(new ZipEntry(path));
+                zip.write(new byte[]{0, (byte) 255, 42});
+                zip.closeEntry();
+            }
+        }
+        return file;
+    }
+}
