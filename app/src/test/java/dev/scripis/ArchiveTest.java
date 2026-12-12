@@ -138,6 +138,38 @@ public class ArchiveTest {
         }
     }
 
+    @Test public void importsThreeRootCategoriesThroughInstall() throws Exception {
+        checkRoot("Art/hero/a", "Audio/sound/b", "UI/icon/c");
+    }
+
+    @Test public void nestedGamePathCannotOverrideCategory() throws Exception {
+        checkRoot("Art/com.mobile.legends/files/a", "Audio/b", "UI/c");
+    }
+
+    @Test public void ignoresFinderSidecarsWithoutCreatingSecondRoot() throws Exception {
+        checkRoot("Art/a", "Audio/b", "UI/c", "__MACOSX/", "__MACOSX/Art/",
+                "__MACOSX/Art/._a", ".DS_Store");
+    }
+
+    private void checkRoot(String art, String audio, String ui, String... extras) throws Exception {
+        var paths = new java.util.ArrayList<>(java.util.List.of("Art/", "Audio/", "UI/", art, audio, ui));
+        paths.addAll(java.util.List.of(extras));
+        File input = archive(paths.toArray(String[]::new));
+        byte[] original = Files.readAllBytes(input.toPath());
+        File output = temp.newFile();
+        LockedZip.normalize(input, output, null);
+        assertArrayEquals(original, Files.readAllBytes(input.toPath()));
+        try (var zip = new ZipFile(output)) {
+            assertEquals(3, zip.stream().filter(e -> !e.isDirectory()).count());
+        }
+        var target = temp.newFolder().toPath();
+        try (var stream = new FileInputStream(output)) { InstallService.install(stream, target); }
+        for (String file : new String[]{art, audio, ui}) {
+            assertArrayEquals(new byte[]{0, (byte) 255, 42},
+                    Files.readAllBytes(target.resolve("files/dragon2017/assets/" + file)));
+        }
+    }
+
     private void rejects(String... names) throws Exception {
         File input = archive(names);
         File output = temp.newFile();

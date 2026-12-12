@@ -38,6 +38,12 @@ final class Archive {
         if (zip.size() > ENTRIES) throw new IOException("Terlalu banyak entri ZIP.");
         for (ZipEntry entry : Collections.list(zip.entries())) {
             String name = safeName(entry.getName());
+            // Finder may mirror the category tree in hidden AppleDouble sidecars.
+            if (!normalized && (name.equals(".DS_Store") || name.endsWith("/.DS_Store")
+                    || (name.equals("__MACOSX") || name.startsWith("__MACOSX/"))
+                    && (entry.isDirectory() || name.substring(name.lastIndexOf('/') + 1).startsWith("._")))) {
+                continue;
+            }
             if (!inputNames.add(name.toLowerCase(Locale.ROOT))) {
                 throw new IOException("Nama entri ZIP bertabrakan.");
             }
@@ -50,7 +56,7 @@ final class Archive {
                 throw new IOException("Tujuan file ZIP tidak dikenali. Cari folder files, dragon2017, assets, Art, UI, atau Audio.");
             }
             if (wrapper != null && !wrapper.equals(location.wrapper())) {
-                throw new IOException("ZIP memiliki lebih dari satu direktori tujuan.");
+                throw new IOException("ZIP memiliki lebih dari satu direktori tujuan. Periksa " + name + ".");
             }
             wrapper = location.wrapper();
             for (int slash = name.lastIndexOf('/'); slash >= 0; slash = name.lastIndexOf('/', slash - 1)) {
@@ -95,6 +101,15 @@ final class Archive {
 
     private static Location locate(String path, boolean normalized) {
         if (normalized) return path.startsWith("files/") ? new Location("", path) : null;
+        // A category at the root owns its entire subtree, even if a child
+        // happens to contain a second game-like path.
+        int first = path.indexOf('/');
+        if (first > 0) {
+            String root = path.substring(0, first).trim();
+            for (String category : CATEGORIES) {
+                if (category.equalsIgnoreCase(root)) return new Location("", ASSETS + category + path.substring(first));
+            }
+        }
         String directWrapper = null;
         if (path.startsWith("files/")) {
             directWrapper = "";

@@ -75,6 +75,8 @@ Scripis 1.5 menggunakan [Zip4j](https://github.com/srikanth-lingala/zip4j) untuk
 
 Scripis mengenali beberapa lapisan folder nama dan variasi huruf kapital pada folder struktur. Misalnya, `Nama Paket/Versi A/assets/art/Skin.bin` menjadi `files/dragon2017/assets/Art/Skin.bin`. Folder awal `file` juga dikenali sebagai `files`.
 
+ZIP yang langsung berisi `Art/`, `Audio/`, dan `UI/` dapat diimpor tanpa menambah folder sendiri. Scripis mempertahankan subfolder di dalam kategori dan mengabaikan metadata Finder (`.DS_Store` dan berkas `._*` di `__MACOSX/`) pada salinan impor.
+
 Paket aset dengan salah satu folder `Art`, `UI`, atau `Audio` bisa langsung diimpor, termasuk dalam folder pembungkus. Scripis melengkapi induk `files/dragon2017/assets/` dan membuat folder kategori yang belum ada sebagai direktori kosong. Jalur di bawah kategori tetap dipertahankan. Contohnya, `Art/skin.bin` menjadi `files/dragon2017/assets/Art/skin.bin`, dan `files/assets/UI/item.bin` menjadi `files/dragon2017/assets/UI/item.bin`.
 
 File yang sudah berada langsung di dalam `assets/` tetap berada di folder aset, sehingga Scripis tidak menebak kategorinya. Semua file harus berasal dari satu folder pembungkus. Arsip kosong, struktur ambigu, entri yang bertabrakan, dan jalur keluar folder ditolak. Batas isi 512 MiB dan maksimal 20.000 entri. Salinan dan nama di Scripis terpisah dari ZIP asli.
