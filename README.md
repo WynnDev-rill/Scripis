@@ -19,6 +19,7 @@
 Scripis membuat salinan privat dari ZIP dan melengkapi struktur folder secara lokal. Isi setiap file dipertahankan. Pencarian, filter ukuran, dan pengelompokan membantu mengelola koleksi. Shizuku diperlukan saat menerapkan script.
 
 <p align="center">
+  <img src="docs/images/selection.png" width="31%" alt="Dua script terpilih dengan tindakan Terapkan dan Hapus">
   <img src="docs/images/settings.png" width="31%" alt="Pengaturan Scripis">
   <img src="docs/images/storage.png" width="31%" alt="Pengelola penyimpanan">
 </p>
