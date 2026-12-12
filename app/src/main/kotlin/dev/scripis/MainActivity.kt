@@ -80,6 +80,9 @@ class MainActivity : PackageActivity() {
     private var available by mutableStateOf<Pair<String, String>?>(null)
     private var release by mutableStateOf<Pair<String, String>?>(null)
 
+    private var locked by mutableStateOf<Pair<android.net.Uri, Boolean>?>(null)
+    override fun requestPassword(uri: android.net.Uri, retry: Boolean) { locked = uri to retry }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val darkBar = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
@@ -87,6 +90,32 @@ class MainActivity : PackageActivity() {
         setContent {
             MaterialTheme(colorScheme = ScripisColors) {
                 state?.let { Screen(it) }
+                locked?.let { (uri, retry) ->
+                    var password by remember { mutableStateOf("") }
+                    AlertDialog(
+                        onDismissRequest = { locked = null },
+                        title = { Text("ZIP terkunci") },
+                        text = {
+                            Column {
+                                Text(if (retry) "Kata sandi salah atau ZIP rusak. Coba lagi."
+                                    else "Salinan di Scripis dan hasil ekspor tidak dienkripsi. Kata sandi tidak disimpan.")
+                                OutlinedTextField(password, { password = it }, singleLine = true,
+                                    label = { Text("Kata sandi") }, isError = retry && password.isEmpty(),
+                                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Password))
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                locked = null
+                                importArchive(uri, password.toCharArray())
+                                password = ""
+                            }, enabled = password.isNotEmpty()) { Text("Buka ZIP") }
+                        },
+                        dismissButton = { TextButton({ locked = null }) { Text("Batal") } }
+                    )
+                }
                 release?.let { (tag, url) ->
                     Confirm(
                         title = "Pembaruan ${tag}",

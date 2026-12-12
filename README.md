@@ -5,7 +5,7 @@
 <h1 align="center">Scripis</h1>
 
 <p align="center">
-  Kelola, terapkan, dan pindahkan koleksi script ZIP Mobile Legends di Android.
+  Scripis adalah aplikasi Android untuk mengelola dan memasang script ZIP Mobile Legends (MLBB) melalui Shizuku.
 </p>
 
 <p align="center">
@@ -57,6 +57,13 @@ Gunakan ikon pencarian untuk menemukan kelompok pengaturan. **Tampilan** mengatu
 **Periksa pembaruan** memeriksa tujuan pengalihan HTTPS dari halaman GitHub Releases terbaru. Jika belum ada rilis, hasilnya ditampilkan di baris pemeriksaan. Opsi **Pemeriksaan otomatis** menjalankan pemeriksaan saat membuka aplikasi setelah 24 jam sejak pemeriksaan berhasil. Unduhan dan pemasangan tetap memerlukan tindakan pengguna.
 
 ## Format ZIP
+
+### ZIP dengan kata sandi
+
+Scripis 1.5 menggunakan [Zip4j](https://github.com/srikanth-lingala/zip4j) untuk membuka ZIP AES dan ZipCrypto secara lokal. Masukkan kata sandi saat mengimpor. Scripis tidak menyimpannya. Salinan privat yang sudah dirapikan dan cadangan yang diekspor tidak dienkripsi. Simpan cadangan di tempat aman.
+
+### Struktur paket
+
 
 | Isi ZIP | Tujuan relatif dalam folder game |
 | --- | --- |

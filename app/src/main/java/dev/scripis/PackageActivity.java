@@ -207,7 +207,11 @@ public abstract class PackageActivity extends ComponentActivity {
         if (!busy) zipPicker.launch(new String[]{"*/*"});
     }
 
-    private void importArchive(Uri uri) {
+    private void importArchive(Uri uri) { importArchive(uri, null); }
+
+    protected abstract void requestPassword(Uri uri, boolean retry);
+
+    protected void importArchive(Uri uri, char[] password) {
         if (uri == null || busy) return;
         begin();
         worker.execute(() -> {
@@ -224,15 +228,22 @@ public abstract class PackageActivity extends ComponentActivity {
                     if (stream == null) throw new IOException("Berkas tidak dapat dibuka.");
                     Archive.copy(stream, output, Archive.LIMIT + 32 * 1024 * 1024);
                 }
-                Archive.normalize(imported, normalized);
+                LockedZip.normalize(imported, normalized, password);
                 if (!normalized.renameTo(file(id))) throw new IOException("Paket tidak dapat disimpan.");
                 if (!library.edit().putString(id, name).commit()) {
                     file(id).delete();
                     throw new IOException("Daftar paket tidak dapat disimpan.");
                 }
+            } catch (LockedZip.PasswordRequired e) {
+                main.post(() -> {
+                    feedback("", false);
+                    requestPassword(uri, password != null);
+                });
+                return;
             } catch (Exception e) {
                 failure = message(e);
             } finally {
+                if (password != null) java.util.Arrays.fill(password, (char) 0);
                 if (imported != null) imported.delete();
                 if (normalized != null) normalized.delete();
             }
