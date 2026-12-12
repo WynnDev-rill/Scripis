@@ -112,6 +112,32 @@ public class ArchiveTest {
         assertEquals("old", new String(Files.readAllBytes(files.resolve("a")), UTF_8));
     }
 
+    @Test public void importsNamedLayersWithExplicitDirectoriesAndMixedCase() throws Exception {
+        String root = "nama isuwhwj/Paket 01/";
+        for (String prefix : new String[]{"files/dragon2017/assets/", "File/Dragon2017/Assets/",
+                "ASSETS/", "", "files/ASSETS/"}) {
+            String path = root + prefix;
+            var names = new java.util.ArrayList<String>();
+            for (int i = 0; i < path.length(); i++) {
+                if (path.charAt(i) == '/') names.add(path.substring(0, i + 1));
+            }
+            names.addAll(java.util.List.of(path + "art/", path + "art/Skin/UI/a",
+                    path + "ui/b", path + "audio/c"));
+            File input = archive(names.toArray(String[]::new));
+            byte[] before = Files.readAllBytes(input.toPath());
+            File output = temp.newFile();
+            LockedZip.normalize(input, output, null);
+            assertArrayEquals(before, Files.readAllBytes(input.toPath()));
+            try (var zip = new ZipFile(output)) {
+                Archive.inspect(zip, true);
+                for (String tail : new String[]{"Art/Skin/UI/a", "UI/b", "Audio/c"}) {
+                    assertArrayEquals(new byte[]{0, (byte) 255, 42}, zip.getInputStream(
+                            zip.getEntry("files/dragon2017/assets/" + tail)).readAllBytes());
+                }
+            }
+        }
+    }
+
     private void rejects(String... names) throws Exception {
         File input = archive(names);
         File output = temp.newFile();
@@ -123,7 +149,7 @@ public class ArchiveTest {
         try (var zip = new ZipOutputStream(new FileOutputStream(file))) {
             for (String path : names) {
                 zip.putNextEntry(new ZipEntry(path));
-                zip.write(new byte[]{0, (byte) 255, 42});
+                if (!path.endsWith("/")) zip.write(new byte[]{0, (byte) 255, 42});
                 zip.closeEntry();
             }
         }

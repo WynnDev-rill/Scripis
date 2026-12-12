@@ -110,10 +110,19 @@ final class Archive {
             int slash = path.indexOf('/', cursor);
             if (slash < 0) break;
             String folder = path.substring(cursor, slash);
-            if (CATEGORIES.contains(folder)) {
-                return new Location(path.substring(0, start), ASSETS + path.substring(cursor));
+            // Only canonicalize the scaffold. Everything below a category is payload.
+            for (String category : CATEGORIES) {
+                if (category.equalsIgnoreCase(folder)) {
+                    return new Location(path.substring(0, start), ASSETS + category + path.substring(slash));
+                }
             }
-            int level = Arrays.asList(SCAFFOLD).indexOf(folder);
+            int level = switch (folder.toLowerCase(Locale.ROOT)) {
+                case "file" -> deepest < 0 ? 0 : -1;
+                case "files" -> 0;
+                case "dragon2017" -> 1;
+                case "assets" -> 2;
+                default -> -1;
+            };
             if (level >= 0) {
                 if ((seen & (1 << level)) != 0) break;
                 seen |= 1 << level;
@@ -136,7 +145,7 @@ final class Archive {
         String name = path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
         String previous = paths.putIfAbsent(name.toLowerCase(Locale.ROOT), path);
         if (previous != null && !previous.equals(path)) {
-            throw new IOException("File atau folder ZIP bertabrakan.");
+            throw new IOException("File atau folder ZIP bertabrakan di " + name + ".");
         }
     }
 
