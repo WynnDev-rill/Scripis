@@ -119,9 +119,15 @@ Simpan arsip kunci dan sandi di lokasi aman yang terpisah. Jangan unggah keduany
 
 </details>
 
+## Lisensi
+
+Copyright © 2026 WynnDev-rill. All Rights Reserved.
+
+Scripis menggunakan [lisensi khusus Source Available](LICENSE). Anda boleh mempelajari kode dan menggunakan aplikasi secara gratis untuk keperluan pribadi nonkomersial. Modifikasi, distribusi ulang, penjualan, penggunaan komersial, dan penerbitan dengan merek lain memerlukan [izin tertulis](https://github.com/WynnDev-rill/Scripis/issues). Komponen pihak ketiga tetap mengikuti lisensi masing-masing.
+
 ## Kontribusi
 
-Sertakan versi Scripis, Android, dan Shizuku, langkah reproduksi, serta hasil yang diharapkan dalam laporan masalah. Untuk masalah ZIP, sertakan contoh struktur folder dengan nama file sintetis. Jalankan build, lint, dan tes sebelum membuka pull request.
+Sertakan versi Scripis, Android, dan Shizuku, langkah reproduksi, serta hasil yang diharapkan dalam laporan masalah. Untuk masalah ZIP, sertakan contoh struktur folder dengan nama file sintetis. Mintalah izin tertulis sebelum mengubah kode. Setelah memperoleh izin, jalankan build, lint, dan tes sebelum membuka pull request.
 
 ## Komponen dan aset
 
