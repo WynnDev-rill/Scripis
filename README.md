@@ -43,15 +43,18 @@ Tekan lama kartu pertama, lalu ketuk kartu lain. Tanda centang menunjukkan scrip
 
 - **Terapkan** memproses script satu per satu sesuai urutan pilihan. Pilih semua menambahkan sisa script sesuai urutan tampilan. Jika dua file memiliki jalur sama, file dari script terakhir akan digunakan.
 - Jika satu script gagal, pemrosesan berhenti. Script yang selesai sebelumnya tetap terpasang. Periksa jumlah yang berhasil sebelum mencoba kembali.
-- **Hapus** menghapus salinan yang dipilih dari koleksi Scripis. Pulihkan script aktif sebelum menghapusnya. ZIP asli tetap tersimpan.
+- **Hapus** menghapus salinan yang dipilih dari koleksi Scripis. Lepas script aktif sebelum menghapusnya. ZIP asli tetap tersimpan.
 
-## Pulihkan perubahan game
+## Lepas Script
 
-Sejak 1.5.5, Scripis mencadangkan isi file sebelum penerapan pertama yang tercatat. Tutup game dan aktifkan Shizuku. Ketuk **⋮ → Pulihkan Script**, tekan lama untuk memulihkan beberapa pilihan, atau buka **Pengelola penyimpanan → Pulihkan semua script**. Paket tetap ada di koleksi.
+Mulai 1.5.6, penerapan menimpa file tanpa membuat cadangan permanen baru. Scripis menyimpan jalur, urutan penerapan, dan hash SHA-256. Proses tetap memerlukan ruang sementara untuk membatalkan perubahan jika operasi gagal.
 
-Jika dua script mengubah file yang sama, versi dari script aktif yang terakhir diterapkan akan dipakai. Setelah semuanya dipulihkan, file kembali ke kondisi awal atau dihapus jika semula tidak ada. Folder kosong dapat tertinggal. Jika isi file tujuan berubah di luar Scripis, pemulihan yang akan menimpanya dihentikan.
+Tutup game dan aktifkan Shizuku. Ketuk **⋮ → Lepas Script**, tekan lama untuk memilih beberapa script, atau buka **Pengelola penyimpanan → Lepas semua script**. ZIP tetap ada di koleksi.
 
-Riwayat lokal maksimal 8 GiB dan perlu ruang tambahan untuk salinan sementara saat proses berjalan. Riwayat tidak disertakan dalam ZIP ekspor. Pulihkan sebelum menghapus data atau mencopot Scripis. Perubahan lama sebelum 1.5.5 tidak dapat dibatalkan secara retroaktif. Menerapkan ulang sekarang akan mencadangkan kondisi saat ini.
+- Jika beberapa script memakai jalur yang sama, Scripis mempertahankan versi aktif terakhir atau membacanya kembali dari ZIP koleksi. Jika file yang akan diubah sudah berbeda, operasi dihentikan.
+- Setelah script terakhir dilepas, Scripis menghapus file tercatat atau mengembalikan file asli jika masih ada cadangan 1.5.5. Folder kosong dapat tertinggal. Berkas lain tidak dihapus.
+- **Periksa resource di Mobile Legends setelah melepas script.** Pengunduhan ulang mungkin diperlukan dan tidak dijamin otomatis. File asli yang tidak tersedia dari game atau cadangan lama tidak dapat dikembalikan oleh Scripis.
+- Riwayat lokal tidak masuk ZIP ekspor. Lepas script sebelum menghapus data atau mencopot aplikasi. Versi 1.5.5 tidak membaca format riwayat baru.
 
 ## Koleksi dan cadangan
 

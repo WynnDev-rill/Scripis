@@ -28,7 +28,13 @@ public final class InstallService extends IPackageInstaller.Stub {
                     .resolve("Android/data/" + Archive.GAME))) {
                 throw new IOException("Folder Mobile Legends tidak tersedia untuk Shizuku.");
             }
-            install(input, root, before, after, id, restore, () -> {
+            install(input, root, before, after, id, restore, owner -> {
+                try {
+                    var descriptor = commit.openPackage(owner);
+                    if (descriptor == null) throw new IOException("ZIP script aktif tidak tersedia.");
+                    return new ParcelFileDescriptor.AutoCloseInputStream(descriptor);
+                } catch (android.os.RemoteException e) { throw new IOException(e); }
+            }, () -> {
                 try { return commit.publish(); }
                 catch (android.os.RemoteException e) { throw new IOException(e); }
             });
@@ -39,13 +45,13 @@ public final class InstallService extends IPackageInstaller.Stub {
     }
 
     static void install(java.io.InputStream input, Path root) throws IOException {
-        install(input, root, null, null, null, false, () -> true);
+        install(input, root, null, null, null, false, null, () -> true);
     }
 
     interface Publish { boolean run() throws IOException; }
 
     static void install(java.io.InputStream input, Path root, java.io.InputStream before,
-            java.io.OutputStream after, String id, boolean restore, Publish publish) throws IOException {
+            java.io.OutputStream after, String id, boolean restore, History.CollectionSource source, Publish publish) throws IOException {
         Path stage = Files.createTempDirectory(root, ".scripis-");
         List<Path> created = new ArrayList<>();
         Map<Path, Path> replaced = new LinkedHashMap<>();
@@ -75,7 +81,7 @@ public final class InstallService extends IPackageInstaller.Stub {
                     }
                 }
                 Set<String> changes = after == null ? null :
-                        History.prepare(root, fresh, items, oldHistory, after, id, restore);
+                        History.prepare(root, fresh, items, oldHistory, after, id, restore, source);
                 for (Archive.Item item : items) {
                     if (restore && !changes.contains(item.path())) continue;
                     Path target = root.resolve(item.path());

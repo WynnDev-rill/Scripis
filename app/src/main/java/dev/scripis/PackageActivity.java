@@ -55,6 +55,12 @@ public abstract class PackageActivity extends ComponentActivity {
              var before = !history.exists() ? null : ParcelFileDescriptor.open(history, ParcelFileDescriptor.MODE_READ_ONLY);
              var after = ParcelFileDescriptor.open(temp, ParcelFileDescriptor.MODE_WRITE_ONLY)) {
             return service.apply(descriptor, before, after, id, undo, new ICommit.Stub() {
+                @Override public ParcelFileDescriptor openPackage(String owner) {
+                    if (Binder.getCallingUid() != 2000 && Binder.getCallingUid() != 0) return null;
+                    if (!active.contains(owner) || !UUID.fromString(owner).toString().equals(owner)) return null;
+                    try { return ParcelFileDescriptor.open(file(owner), ParcelFileDescriptor.MODE_READ_ONLY); }
+                    catch (FileNotFoundException e) { return null; }
+                }
                 @Override public boolean publish() {
                     if (Binder.getCallingUid() != 2000 && Binder.getCallingUid() != 0) return false;
                     return temp.renameTo(history);
@@ -83,7 +89,7 @@ public abstract class PackageActivity extends ComponentActivity {
                 main.post(() -> {
                     cachedNames = null;
                     releaseService();
-                    report(ids, result, undo ? "dipulihkan" : "diterapkan");
+                    report(ids, result, undo ? "dilepas" : "diterapkan");
                 });
             });
         }
@@ -336,7 +342,7 @@ public abstract class PackageActivity extends ComponentActivity {
 
     protected void deleteScripts(List<String> ids) {
         if (historyError || !Collections.disjoint(ids, active)) {
-            feedback("Pulihkan script aktif sebelum menghapusnya.", true);
+            feedback("Lepas script aktif sebelum menghapusnya.", true);
             return;
         }
         if (busy || ids.isEmpty()) return;

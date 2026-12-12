@@ -305,7 +305,7 @@ class MainActivity : PackageActivity() {
                     AnimatedVisibility(selecting, enter = slideInVertically { it } + fadeIn(),
                         exit = slideOutVertically { it } + fadeOut()) {
                         val all = selectedIds.size == candidates.size
-                        SelectionPanel(selection.size, onlySelected, all, restorable.size, { batchAction = "Pulihkan" },
+                        SelectionPanel(selection.size, onlySelected, all, restorable.size, { batchAction = "Lepas" },
                             showSelection = { onlySelected = !onlySelected },
                             selectAll = {
                                 if (all) clearSelection()
@@ -414,10 +414,10 @@ class MainActivity : PackageActivity() {
                                             }
                                         }
                                     }
-                                    if (activeIds.isNotEmpty()) item { Section("Pemulihan game", Icons.Default.Refresh) {
-                                        Entry(Icons.Default.Refresh, "Pulihkan semua script",
+                                    if (activeIds.isNotEmpty()) item { Section("Script aktif", Icons.Default.Refresh) {
+                                        Entry(Icons.Default.Refresh, "Lepas semua script",
                                             "${activeIds.size} aktif · Riwayat lokal ${sizeLabel(historyBytes())}", !state.busy()) {
-                                            batchAction = "Pulihkan semua"
+                                            batchAction = "Lepas semua"
                                         }
                                     } }
                                     item { Section("Koleksi script", Icons.AutoMirrored.Filled.List) {
@@ -490,7 +490,7 @@ class MainActivity : PackageActivity() {
                                         Entry(Icons.Default.Refresh, "Pindahkan koleksi", "Ekspor ZIP di Pengelola penyimpanan, lalu pulihkan ZIP utuh di perangkat lain.")
                                     } }
                                     item { Section("Proyek", Icons.Default.Star) {
-                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.5.5 menyimpan cadangan lokal saat penerapan. Pulihkan script aktif lewat ⋮ atau tekan lama untuk memilih beberapa.")
+                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.5.6 mencatat jalur tanpa mencadangkan file asli baru. Setelah melepas script, periksa resource di Mobile Legends.")
                                         Entry(Icons.Default.AccountCircle, "Kredit", "WynnDev-rill · Kotlin · Jetpack Compose · Material 3")
                                         Entry(Icons.Default.Lock, "Shizuku API", "RikkaApps · Lisensi MIT") { browse("https://github.com/RikkaApps/Shizuku-API") }
                                     } }
@@ -540,19 +540,19 @@ class MainActivity : PackageActivity() {
             }
         }
         batchAction?.let { action ->
-            val ids = if (action == "Pulihkan semua") activeIds.toList() else if (action == "Pulihkan") restorable else selection.toList()
+            val ids = if (action == "Lepas semua") activeIds.toList() else if (action == "Lepas") restorable else selection.toList()
             val deleting = action == "Hapus"
             val names = cards.associate { it.id() to it.title() }
             val preview = ids.take(4).mapIndexed { i, id -> "${i + 1}. ${names[id]}" }.joinToString("\n")
             val suffix = if (ids.size > 4) "\n+ ${ids.size - 4} lainnya" else ""
             val detail = if (deleting) "Hanya salinan dalam koleksi Scripis yang akan dihapus."
-                else if (action.startsWith("Pulihkan")) "Tutup Mobile Legends. Hanya perubahan script berikut yang akan dibatalkan."
-                else "Tutup Mobile Legends. File dicadangkan sebelum penerapan sesuai urutan pilihan. Jika jalur sama, file terakhir menggantikan file sebelumnya."
+                else if (action.startsWith("Lepas")) "Tutup Mobile Legends. File yang tidak dipakai script lain akan dihapus jika tidak ada cadangan lama. Game mungkin perlu mengunduh ulang resource."
+                else "Tutup Mobile Legends. File asli akan ditimpa tanpa cadangan baru. Jika jalur sama, script terakhir yang berlaku."
             Confirm("$action ${ids.size} script?", "$detail\n\n$preview$suffix", action,
                 { batchAction = null }, deleting) {
                 clearSelection()
                 closeSearch()
-                if (deleting) deleteScripts(ids) else if (action.startsWith("Pulihkan")) requestRestore(ids) else requestApply(ids)
+                if (deleting) deleteScripts(ids) else if (action.startsWith("Lepas")) requestRestore(ids) else requestApply(ids)
             }
         }
         if (filters) ModalBottomSheet(onDismissRequest = { filters = false }, containerColor = Panel) {
@@ -588,7 +588,7 @@ class MainActivity : PackageActivity() {
                     ActionLine(Icons.Default.PlayArrow, if (card.active()) "Terapkan ulang" else "Terapkan Script") { choose("Terapkan Script") }
                     ActionLine(Icons.Default.Edit, "Ubah nama") { choose("Ubah nama") }
                     HorizontalDivider(color = Line)
-                    if (card.active()) ActionLine(Icons.Default.Refresh, "Pulihkan Script", Mint) { choose("Pulihkan Script") }
+                    if (card.active()) ActionLine(Icons.Default.Refresh, "Lepas Script", Mint) { choose("Lepas Script") }
                     else ActionLine(Icons.Default.Delete, "Hapus", Red) { choose("Hapus") }
                 }
             }
@@ -598,11 +598,11 @@ class MainActivity : PackageActivity() {
             val close = { dialog = null }
             when (action) {
                 "Terapkan Script" -> Confirm("Terapkan Script?",
-                    "Tutup Mobile Legends. Scripis akan mencadangkan file saat ini sebelum menggantinya.",
+                    "Tutup Mobile Legends. File asli akan ditimpa tanpa cadangan baru. Setelah script dilepas, resource mungkin perlu diunduh ulang.",
                     "Terapkan", close) { requestApply(listOf(card.id())) }
-                "Pulihkan Script" -> Confirm("Pulihkan script?",
-                    "Tutup Mobile Legends. Batalkan perubahan “${card.title()}” dan pertahankan script aktif lainnya.",
-                    "Pulihkan", close) { requestRestore(listOf(card.id())) }
+                "Lepas Script" -> Confirm("Lepas script?",
+                    "Tutup Mobile Legends. File “${card.title()}” yang tidak dipakai script lain akan dihapus jika tidak ada cadangan lama. Periksa resource game setelahnya.",
+                    "Lepas", close) { requestRestore(listOf(card.id())) }
                 "Hapus" -> Confirm("Hapus paket?", "Salinan “${card.title()}” akan dihapus dari Scripis.",
                     "Hapus", close, destructive = true) { deleteScripts(listOf(card.id())) }
                 "Ubah nama" -> RenameDialog(card, close)
@@ -848,7 +848,7 @@ private fun SelectionPanel(
         }
         ActionLine(Icons.Default.PlayArrow, "Terapkan $count script", Mint, applyScripts)
         HorizontalDivider(color = Line)
-        if (restoreCount > 0) ActionLine(Icons.Default.Refresh, "Pulihkan $restoreCount script", Mint, restore)
+        if (restoreCount > 0) ActionLine(Icons.Default.Refresh, "Lepas $restoreCount script", Mint, restore)
         else ActionLine(Icons.Default.Delete, "Hapus $count script", Red, deleteScripts)
     }
 }
