@@ -30,8 +30,10 @@ Gunakan Android 8.0 atau lebih baru. Unduh APK melalui [GitHub Releases](https:/
 
 1. Buka **Script → Pilih ZIP** dan pilih paket yang sudah ada di perangkat.
 2. Tunggu status **Siap pakai**. ZIP asli hanya dibaca dan byte file di dalamnya dipertahankan.
-3. Jalankan Shizuku, lalu izinkan Scripis di **Pengaturan** atau ketika menerapkan paket.
+3. Buka **Pengaturan → Pemasangan → Panduan Shizuku**. Ikuti langkah sesuai versi Android, lalu ketuk **Minta izin** dan pilih **Izinkan**.
 4. Tutup Mobile Legends. Ketuk **⋮**, pilih **Terapkan Script**, lalu konfirmasi penggantian file yang memiliki jalur sama.
+
+Di tab **Script**, ketuk kartu merah untuk mengunduh Shizuku, membukanya, atau meminta izin. Kartu hijau dapat digeser ke samping untuk ditutup. Jika ada pembaruan, ketuk **+1 Pembaruan** untuk melihatnya saat kartu akses juga tampil.
 
 Scripis memerlukan akses tulis Shizuku ke `Android/data/com.mobile.legends` milik pengguna Android saat ini. Jalankan Mobile Legends setidaknya sekali untuk membuat foldernya. Dukungan akses bergantung pada versi Android, cara Shizuku dijalankan, dan batasan perangkat. Aplikasi menampilkan hasil penerapan.
 

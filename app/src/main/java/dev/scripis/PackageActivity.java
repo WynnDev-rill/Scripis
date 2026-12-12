@@ -107,10 +107,18 @@ public abstract class PackageActivity extends ComponentActivity {
 
     public record PackageCard(String id, String title, long bytes, long added) {}
     public record ScreenState(boolean settings, boolean busy, String status, boolean error,
-                              boolean shizukuRunning, boolean shizukuAllowed, List<PackageCard> packages) {}
+                              boolean installed, boolean shizukuRunning, boolean shizukuAllowed, List<PackageCard> packages) {
+        public boolean showAccess(boolean hidden) { return !shizukuAllowed || !hidden; }
+
+        public String accessAction() {
+            if (!installed) return "Unduh Shizuku";
+            if (!shizukuRunning) return "Buka Shizuku";
+            return shizukuAllowed ? "Tutup" : "Minta izin";
+        }
+    }
 
     protected abstract void showState(ScreenState state);
-    protected abstract void showRelease(String tag, String url);
+    protected abstract void showRelease(String tag, String url, boolean automatic);
 
     private void render() {
         if (isDestroyed() || library == null) return;
@@ -129,7 +137,7 @@ public abstract class PackageActivity extends ComponentActivity {
         }
         boolean running = Shizuku.pingBinder();
         boolean allowed = running && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
-        showState(new ScreenState(settings, busy, status, statusError, running, allowed, cachedCards));
+        showState(new ScreenState(settings, busy, status, statusError, running || getPackageManager().getLaunchIntentForPackage(SHIZUKU) != null, running, allowed, cachedCards));
     }
 
     protected void selectTab(boolean selected) {
@@ -138,14 +146,27 @@ public abstract class PackageActivity extends ComponentActivity {
         render();
     }
 
+    private static final String SHIZUKU = "moe.shizuku.privileged.api";
+
+    protected void downloadShizuku() {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + SHIZUKU))
+                    .setPackage("com.android.vending"));
+        } catch (ActivityNotFoundException e) {
+            browse("https://play.google.com/store/apps/details?id=" + SHIZUKU);
+        }
+    }
+
+    protected abstract void accessFailed();
+
     protected void openShizuku() {
         if (busy) return;
         try {
             if (Shizuku.pingBinder()) {
                 Shizuku.requestPermission(GRANT);
             } else {
-                var open = getPackageManager().getLaunchIntentForPackage("moe.shizuku.privileged.api");
-                if (open == null) browse("https://shizuku.rikka.app/");
+                var open = getPackageManager().getLaunchIntentForPackage(SHIZUKU);
+                if (open == null) downloadShizuku();
                 else startActivity(open);
             }
         } catch (RuntimeException e) {
@@ -306,7 +327,8 @@ public abstract class PackageActivity extends ComponentActivity {
     protected void requestApply(List<String> ids) {
         if (busy || ids.isEmpty()) return;
         if (!Shizuku.pingBinder()) {
-            feedback("Gagal. Jalankan Shizuku melalui Pengaturan.", true);
+            render();
+            accessFailed();
             return;
         }
         pending = new ArrayList<>(ids);
@@ -322,9 +344,13 @@ public abstract class PackageActivity extends ComponentActivity {
     private void permissionResult(int code, int result) {
         if (code == APPLY && pending != null) {
             if (result == PackageManager.PERMISSION_GRANTED) bind();
-            else finishInstall("Izin Shizuku ditolak.");
+            else {
+                pending = null;
+                feedback("", false);
+                accessFailed();
+            }
         } else if (code == GRANT) {
-            feedback(result == PackageManager.PERMISSION_GRANTED ? "Izin Shizuku diberikan." : "Izin Shizuku ditolak.",
+            feedback(result == PackageManager.PERMISSION_GRANTED ? "" : "Izin ditolak. Aktifkan Scripis di daftar aplikasi Shizuku.",
                     result != PackageManager.PERMISSION_GRANTED);
         }
     }
@@ -370,7 +396,7 @@ public abstract class PackageActivity extends ComponentActivity {
                     if (isDestroyed() || isFinishing()) return;
                     if (tag != null && Releases.newer(tag, BuildConfig.VERSION_NAME)) {
                         updateResult("Versi " + tag + " tersedia");
-                        showRelease(tag, Releases.PAGE + "/tag/" + tag);
+                        showRelease(tag, Releases.PAGE + "/tag/" + tag, automatic);
                     } else {
                         updateResult(tag == null ? "Belum ada rilis publik" : "Versi sudah terbaru");
                     }

@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -130,9 +131,12 @@ class MainActivity : PackageActivity() {
     }
 
     override fun showState(state: ScreenState) { this.state = state }
-    override fun showRelease(tag: String, url: String) {
+    private var accessError by mutableStateOf(false)
+    override fun accessFailed() { accessError = true }
+
+    override fun showRelease(tag: String, url: String, automatic: Boolean) {
         available = tag to url
-        release = available
+        if (!automatic) release = available
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -142,6 +146,9 @@ class MainActivity : PackageActivity() {
         var dialog by remember { mutableStateOf<Pair<PackageCard, String>?>(null) }
 
         val preferences = remember { getSharedPreferences("appearance", MODE_PRIVATE) }
+        var hideAccess by rememberSaveable(state.shizukuAllowed()) { mutableStateOf(false) }
+        var hiddenTag by rememberSaveable { mutableStateOf("") }
+        val update = available?.takeUnless { it.first == hiddenTag }
         var motion by remember { mutableStateOf(preferences.getBoolean("motion", true)) }
         var compact by remember { mutableStateOf(preferences.getBoolean("compact", false)) }
         fun save(key: String, value: Boolean) { preferences.edit().putBoolean(key, value).apply() }
@@ -150,6 +157,25 @@ class MainActivity : PackageActivity() {
         var borders by remember { mutableStateOf(preferences.getBoolean("borders", true)) }
         var automatic by remember { mutableStateOf(preferences.getBoolean("automatic", false)) }
         var page by rememberSaveable { mutableStateOf(Page.Settings) }
+        if (accessError) {
+            AlertDialog(onDismissRequest = { accessError = false },
+                title = { Text("Script belum diterapkan") },
+                text = { Text(when {
+                    !state.installed() -> "Pasang Shizuku untuk menerapkan script."
+                    !state.shizukuRunning() -> "Shizuku belum berjalan. Ketuk Mulai di Shizuku, lalu terapkan ulang script."
+                    state.shizukuAllowed() -> "Akses sudah aktif. Silakan terapkan ulang script."
+                    else -> "Izin Shizuku ditolak. Izinkan Scripis, lalu terapkan ulang script."
+                }) },
+                confirmButton = { TextButton({
+                    accessError = false
+                    if (!state.shizukuAllowed()) openShizuku()
+                }) { Text(state.accessAction()) } },
+                dismissButton = { TextButton({
+                    accessError = false
+                    page = Page.Guide
+                    selectTab(true)
+                }) { Text("Panduan") } })
+        }
         val current = if (state.settings()) page else Page.Scripts
         val nested = current != Page.Settings && current != Page.Scripts
         var query by rememberSaveable { mutableStateOf("") }
@@ -321,7 +347,7 @@ class MainActivity : PackageActivity() {
                                 Page.Settings -> {
                                     val groups = listOf(
                                         Group("Umum", "Tampilan warna gerakan latar tema daftar ringkas garis tepi hitam ukuran kartu", Icons.Default.Settings),
-                                        Group("Pemasangan", "Akses izin Shizuku", Icons.Default.Lock),
+                                        Group("Pemasangan", "Akses izin Shizuku panduan unduh debugging", Icons.Default.Lock),
                                         Group("Pembaruan", "Periksa pembaruan otomatis versi GitHub rilis", Icons.Default.Refresh),
                                         Group("File", "Pengelola penyimpanan cadangan ekspor unduh pulihkan ZIP", Icons.AutoMirrored.Filled.List),
                                         Group("Tentang", "Scripis bantuan info catatan perubahan kredit versi", Icons.Default.Info)
@@ -331,8 +357,11 @@ class MainActivity : PackageActivity() {
                                         Section(group.title, group.icon) {
                                             when (group.title) {
                                                 "Umum" -> Entry(Icons.Default.Settings, "Tampilan", "Tema, warna kartu, dan animasi") { go(Page.Look) }
-                                                "Pemasangan" -> Entry(Icons.Default.Lock, "Akses Shizuku", access,
+                                                "Pemasangan" -> {
+                                                    Entry(Icons.Default.Lock, "Akses Shizuku", access,
                                                     enabled = !state.busy(), action = if (state.shizukuAllowed()) null else ::openShizuku)
+                                                    Entry(Icons.Default.Info, "Panduan Shizuku", "Unduh, jalankan, dan beri izin") { go(Page.Guide) }
+                                                }
                                                 "Pembaruan" -> {
                                                     Entry(Icons.Default.Refresh, "Periksa pembaruan", updateMessage,
                                                         enabled = !state.busy()) { checkUpdate(false) }
@@ -352,6 +381,19 @@ class MainActivity : PackageActivity() {
                                             }
                                         }
                                     }
+                                }
+                                Page.Guide -> {
+                                    item { Section("Persiapan", Icons.Default.Lock) {
+                                        Entry(Icons.Default.Add, "Unduh Shizuku", "Buka Google Play Store", action = ::downloadShizuku)
+                                    } }
+                                    item { SetupSteps() }
+                                    item { Section("Akses Scripis", Icons.Default.Check) {
+                                        Entry(Icons.Default.Lock, if (state.shizukuAllowed()) "Akses Shizuku" else state.accessAction(),
+                                            access, enabled = !state.busy(), action = if (state.shizukuAllowed()) null else ::openShizuku)
+                                        Entry(Icons.Default.Info, "Panduan resmi", "Lihat cara lain menjalankan Shizuku") {
+                                            browse("https://shizuku.rikka.app/guide/setup/")
+                                        }
+                                    } }
                                 }
                                 Page.Storage -> {
                                     item {
@@ -440,7 +482,7 @@ class MainActivity : PackageActivity() {
                                         Entry(Icons.Default.Refresh, "Pindahkan koleksi", "Ekspor ZIP di Pengelola penyimpanan, lalu pulihkan ZIP utuh di perangkat lain.")
                                     } }
                                     item { Section("Proyek", Icons.Default.Star) {
-                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.4 mendukung pemilihan beberapa script, penerapan berurutan, dan penghapusan sekaligus.")
+                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.5.2 menambahkan panduan Shizuku, status akses, dan pemberitahuan pembaruan di tab Script.")
                                         Entry(Icons.Default.AccountCircle, "Kredit", "WynnDev-rill · Kotlin · Jetpack Compose · Material 3")
                                         Entry(Icons.Default.Lock, "Shizuku API", "RikkaApps · Lisensi MIT") { browse("https://github.com/RikkaApps/Shizuku-API") }
                                     } }
@@ -448,18 +490,17 @@ class MainActivity : PackageActivity() {
                                 Page.Scripts -> Unit
                             }
                         } else {
+                            if (!selecting && (state.showAccess(hideAccess) || update != null)) {
+                                item(key = "notices") {
+                                    Notices(state, hideAccess, update?.first, ::openShizuku,
+                                        { hideAccess = true }, { release = update }, { hiddenTag = update?.first.orEmpty() })
+                                }
+                            }
                             item {
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     Heading("Script")
                                     Spacer(Modifier.weight(1f))
                                     Text("${displayed.values.sumOf { it.size }} dari ${cards.size}", color = Muted)
-                                }
-                            }
-                            available?.let { (tag, link) ->
-                                item {
-                                    Surface(onClick = { browse(link) }, shape = CardShape, color = Color(0xff4b2932)) {
-                                        Entry(Icons.Default.Refresh, "Scripis $tag tersedia", "Buka rilis untuk memperbarui aplikasi")
-                                    }
                                 }
                             }
                             if (cards.isEmpty()) item {
@@ -645,7 +686,7 @@ private fun FilterGlyph() {
 
 private enum class Page(val title: String) {
     Scripts("Script"), Settings("Pengaturan"), Look("Tampilan"), Storage("Pengelola penyimpanan"),
-    About("Scripis"), Help("Bantuan & info")
+    Guide("Panduan Shizuku"), About("Scripis"), Help("Bantuan & info")
 }
 
 private data class Group(val title: String, val terms: String, val icon: ImageVector)
@@ -661,7 +702,7 @@ private fun Entry(icon: ImageVector, title: String, detail: String, enabled: Boo
             Text(title, style = MaterialTheme.typography.titleSmall, color = if (enabled) Ink else Muted)
             Text(detail, color = Muted, style = MaterialTheme.typography.bodySmall)
         }
-        if (action != null) Icon(Icons.Default.KeyboardArrowRight, null, tint = Muted)
+        if (action != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Muted)
     }
 }
 
@@ -811,4 +852,106 @@ private fun Confirm(title: String, detail: String, confirm: String, close: () ->
             }
         }
     )
+}
+
+@Composable
+private fun SetupSteps() {
+    val wireless = android.os.Build.VERSION.SDK_INT >= 30
+    val steps = if (wireless) listOf(
+        "Sambungkan Wi-Fi. Di Setelan HP, ketuk Nomor bentukan 7 kali untuk membuka Opsi pengembang.",
+        "Aktifkan Debugging nirkabel di Opsi pengembang.",
+        "Di Shizuku, ketuk Penyandingan dan izinkan notifikasi. Di Debugging nirkabel, pilih Sambungkan perangkat dengan kode.",
+        "Masukkan kode 6 digit lewat notifikasi Shizuku. Kembali ke Shizuku dan ketuk Mulai."
+    ) else listOf(
+        "Di Setelan HP, ketuk Nomor bentukan 7 kali. Buka Opsi pengembang dan aktifkan Debugging USB.",
+        "Hubungkan HP ke komputer tepercaya dengan ADB. Izinkan debugging saat diminta.",
+        "Buka Shizuku, pilih metode komputer, lalu jalankan perintah yang ditampilkan di terminal komputer."
+    )
+    Section(if (wireless) "Lewat Wi-Fi · Android 11+" else "Lewat komputer · Android 8–10", Icons.Default.PlayArrow) {
+        (steps + "Kembali ke Scripis, ketuk Minta izin lalu pilih Izinkan. Setelah HP dimulai ulang, jalankan Shizuku lagi.")
+            .forEachIndexed { index, step ->
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(Modifier.size(26.dp).background(Color.White.copy(alpha = .10f), CircleShape), contentAlignment = Alignment.Center) {
+                        Text((index + 1).toString(), style = MaterialTheme.typography.labelLarge)
+                    }
+                    Text(step, style = MaterialTheme.typography.bodyMedium, color = Ink)
+                }
+            }
+    }
+}
+
+@Composable
+private fun Notices(state: PackageActivity.ScreenState, hidden: Boolean, tag: String?,
+                    grant: () -> Unit, hide: () -> Unit, update: () -> Unit, dismissUpdate: () -> Unit) {
+    val allowed = state.shizukuAllowed()
+    val accessVisible = state.showAccess(hidden)
+    val stacked = accessVisible && tag != null
+    var expanded by rememberSaveable(tag, stacked) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().animateContentSize()) {
+        if (accessVisible) key(allowed) {
+            Notice(
+                when {
+                    allowed -> "Akses Shizuku aktif"
+                    !state.installed() -> "Shizuku belum terpasang"
+                    !state.shizukuRunning() -> "Shizuku belum berjalan"
+                    else -> "Izin Shizuku diperlukan"
+                },
+                when {
+                    allowed -> "Script bisa diterapkan · Geser untuk menutup"
+                    !state.installed() -> "Ketuk untuk mengunduh dari Google Play"
+                    !state.shizukuRunning() -> "Ketuk untuk membuka Shizuku, lalu pilih Mulai"
+                    else -> "Ketuk untuk mengizinkan Scripis"
+                },
+                if (allowed) Icons.Default.Check else Icons.Default.Lock,
+                if (allowed) Color(0xff193c29) else Color(0xff502328),
+                if (allowed) Color(0xff327d4b) else Color(0xffa3363c),
+                if (allowed || state.busy()) null else grant,
+                if (allowed) hide else null
+            )
+        }
+        if (stacked) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(6.dp)
+                .background(Color(0xff545458), RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp)))
+            TextButton({ expanded = !expanded }, Modifier.align(Alignment.End),
+                colors = ButtonDefaults.textButtonColors(containerColor = Panel, contentColor = Ink)) {
+                Icon(if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, null)
+                Text(if (expanded) "Tutup" else "+1  Pembaruan", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+        if (tag != null && (!stacked || expanded)) key(tag) {
+            Notice("Scripis $tag tersedia", "Ketuk untuk melihat pembaruan", Icons.Default.Refresh,
+                Color(0xff353642), Color(0xff55566a), update, dismissUpdate)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Notice(title: String, detail: String, icon: ImageVector, background: Color,
+                   accent: Color, action: (() -> Unit)?, dismiss: (() -> Unit)?) {
+    val card = @Composable {
+        val tap = if (action != null) Modifier.clickable(onClick = action) else Modifier
+        Row(Modifier.fillMaxWidth().clip(CardShape).background(background)
+            .border(1.dp, Color.White.copy(alpha = .18f), CardShape).then(tap)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+            .padding(start = 14.dp, end = 6.dp, top = 14.dp, bottom = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(42.dp).background(accent, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Color.White)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, color = Color.White, style = MaterialTheme.typography.titleSmall)
+                Text(detail, color = Color.White.copy(alpha = .82f), style = MaterialTheme.typography.bodySmall)
+            }
+            if (dismiss != null) IconButton(dismiss) { Icon(Icons.Default.Close, "Tutup $title") }
+            else Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.padding(end = 6.dp))
+        }
+    }
+    if (dismiss == null) card() else {
+        val swipe = rememberSwipeToDismissBoxState()
+        LaunchedEffect(swipe.currentValue) {
+            if (swipe.currentValue != SwipeToDismissBoxValue.Settled) dismiss()
+        }
+        SwipeToDismissBox(state = swipe, backgroundContent = {}) { card() }
+    }
 }
