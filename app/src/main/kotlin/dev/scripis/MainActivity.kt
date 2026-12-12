@@ -159,12 +159,12 @@ class MainActivity : PackageActivity() {
         var page by rememberSaveable { mutableStateOf(Page.Settings) }
         if (accessError) {
             AlertDialog(onDismissRequest = { accessError = false },
-                title = { Text("Script belum diterapkan") },
+                title = { Text("Akses Shizuku diperlukan") },
                 text = { Text(when {
-                    !state.installed() -> "Pasang Shizuku untuk menerapkan script."
-                    !state.shizukuRunning() -> "Shizuku belum berjalan. Ketuk Mulai di Shizuku, lalu terapkan ulang script."
-                    state.shizukuAllowed() -> "Akses sudah aktif. Silakan terapkan ulang script."
-                    else -> "Izin Shizuku ditolak. Izinkan Scripis, lalu terapkan ulang script."
+                    !state.installed() -> "Pasang Shizuku untuk mengubah file game."
+                    !state.shizukuRunning() -> "Shizuku belum berjalan. Ketuk Mulai di Shizuku, lalu coba lagi."
+                    state.shizukuAllowed() -> "Akses sudah aktif. Silakan coba lagi."
+                    else -> "Izin Shizuku ditolak. Izinkan Scripis, lalu coba lagi."
                 }) },
                 confirmButton = { TextButton({
                     accessError = false
@@ -210,6 +210,8 @@ class MainActivity : PackageActivity() {
         var onlySelected by rememberSaveable { mutableStateOf(false) }
         var batchAction by remember { mutableStateOf<String?>(null) }
         val selectedIds = remember(selection) { selection.toHashSet() }
+        val activeIds = remember(cards) { cards.filter { it.active() }.map { it.id() }.toSet() }
+        val restorable = selection.filter { it in activeIds }
         val selecting = selection.isNotEmpty()
         val focusManager = LocalFocusManager.current
         fun clearSelection() {
@@ -303,7 +305,7 @@ class MainActivity : PackageActivity() {
                     AnimatedVisibility(selecting, enter = slideInVertically { it } + fadeIn(),
                         exit = slideOutVertically { it } + fadeOut()) {
                         val all = selectedIds.size == candidates.size
-                        SelectionPanel(selection.size, onlySelected, all,
+                        SelectionPanel(selection.size, onlySelected, all, restorable.size, { batchAction = "Pulihkan" },
                             showSelection = { onlySelected = !onlySelected },
                             selectAll = {
                                 if (all) clearSelection()
@@ -412,6 +414,12 @@ class MainActivity : PackageActivity() {
                                             }
                                         }
                                     }
+                                    if (activeIds.isNotEmpty()) item { Section("Pemulihan game", Icons.Default.Refresh) {
+                                        Entry(Icons.Default.Refresh, "Pulihkan semua script",
+                                            "${activeIds.size} aktif · Riwayat lokal ${sizeLabel(historyBytes())}", !state.busy()) {
+                                            batchAction = "Pulihkan semua"
+                                        }
+                                    } }
                                     item { Section("Koleksi script", Icons.AutoMirrored.Filled.List) {
                                         Entry(Icons.Default.KeyboardArrowDown, "Unduh semua script",
                                             "Simpan seluruh koleksi dalam satu ZIP", !state.busy() && cards.isNotEmpty(), ::exportBackup)
@@ -458,7 +466,7 @@ class MainActivity : PackageActivity() {
                                         }
                                     } }
                                     item {
-                                        PackageRow(PackageCard("preview", "Pratinjau script", 7864320, 0), false,
+                                        PackageRow(PackageCard("preview", "Pratinjau script", 7864320, 0, false), false,
                                             compact, Modifier, colorful, borders) {}
                                     }
                                 }
@@ -482,7 +490,7 @@ class MainActivity : PackageActivity() {
                                         Entry(Icons.Default.Refresh, "Pindahkan koleksi", "Ekspor ZIP di Pengelola penyimpanan, lalu pulihkan ZIP utuh di perangkat lain.")
                                     } }
                                     item { Section("Proyek", Icons.Default.Star) {
-                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.5.4 menerima ZIP aset dengan folder tambahan seperti Bonus atau Catatan.")
+                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.5.5 menyimpan cadangan lokal saat penerapan. Pulihkan script aktif lewat ⋮ atau tekan lama untuk memilih beberapa.")
                                         Entry(Icons.Default.AccountCircle, "Kredit", "WynnDev-rill · Kotlin · Jetpack Compose · Material 3")
                                         Entry(Icons.Default.Lock, "Shizuku API", "RikkaApps · Lisensi MIT") { browse("https://github.com/RikkaApps/Shizuku-API") }
                                     } }
@@ -532,18 +540,19 @@ class MainActivity : PackageActivity() {
             }
         }
         batchAction?.let { action ->
+            val ids = if (action == "Pulihkan semua") activeIds.toList() else if (action == "Pulihkan") restorable else selection.toList()
             val deleting = action == "Hapus"
             val names = cards.associate { it.id() to it.title() }
-            val preview = selection.take(4).mapIndexed { i, id -> "${i + 1}. ${names[id]}" }.joinToString("\n")
-            val suffix = if (selection.size > 4) "\n+ ${selection.size - 4} lainnya" else ""
+            val preview = ids.take(4).mapIndexed { i, id -> "${i + 1}. ${names[id]}" }.joinToString("\n")
+            val suffix = if (ids.size > 4) "\n+ ${ids.size - 4} lainnya" else ""
             val detail = if (deleting) "Hanya salinan dalam koleksi Scripis yang akan dihapus."
-                else "Tutup Mobile Legends. Script diterapkan sesuai urutan pilihan. Jika jalur sama, file terakhir menggantikan file sebelumnya."
-            Confirm("$action ${selection.size} script?", "$detail\n\n$preview$suffix", action,
+                else if (action.startsWith("Pulihkan")) "Tutup Mobile Legends. Hanya perubahan script berikut yang akan dibatalkan."
+                else "Tutup Mobile Legends. File dicadangkan sebelum penerapan sesuai urutan pilihan. Jika jalur sama, file terakhir menggantikan file sebelumnya."
+            Confirm("$action ${ids.size} script?", "$detail\n\n$preview$suffix", action,
                 { batchAction = null }, deleting) {
-                val ids = selection.toList()
                 clearSelection()
                 closeSearch()
-                if (deleting) deleteScripts(ids) else requestApply(ids)
+                if (deleting) deleteScripts(ids) else if (action.startsWith("Pulihkan")) requestRestore(ids) else requestApply(ids)
             }
         }
         if (filters) ModalBottomSheet(onDismissRequest = { filters = false }, containerColor = Panel) {
@@ -567,7 +576,7 @@ class MainActivity : PackageActivity() {
                         Column(Modifier.weight(1f).padding(start = 8.dp)) {
                             Text(card.title(), style = MaterialTheme.typography.titleMedium, maxLines = 2,
                                 overflow = TextOverflow.Ellipsis)
-                            Text("Siap pakai · ${sizeLabel(card.bytes())}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Text("${if (card.active()) "Diterapkan" else "Siap pakai"} · ${sizeLabel(card.bytes())}", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
                         RoundAction("Tutup", false, { menu = null }) { Icon(Icons.Default.Close, null) }
                     }
@@ -576,10 +585,11 @@ class MainActivity : PackageActivity() {
                         menu = null
                         dialog = card to action
                     }
-                    ActionLine(Icons.Default.PlayArrow, "Terapkan Script") { choose("Terapkan Script") }
+                    ActionLine(Icons.Default.PlayArrow, if (card.active()) "Terapkan ulang" else "Terapkan Script") { choose("Terapkan Script") }
                     ActionLine(Icons.Default.Edit, "Ubah nama") { choose("Ubah nama") }
                     HorizontalDivider(color = Line)
-                    ActionLine(Icons.Default.Delete, "Hapus", Red) { choose("Hapus") }
+                    if (card.active()) ActionLine(Icons.Default.Refresh, "Pulihkan Script", Mint) { choose("Pulihkan Script") }
+                    else ActionLine(Icons.Default.Delete, "Hapus", Red) { choose("Hapus") }
                 }
             }
         }
@@ -588,8 +598,11 @@ class MainActivity : PackageActivity() {
             val close = { dialog = null }
             when (action) {
                 "Terapkan Script" -> Confirm("Terapkan Script?",
-                    "Tutup Mobile Legends terlebih dahulu. File tujuan dengan nama yang sama akan diganti.",
+                    "Tutup Mobile Legends. Scripis akan mencadangkan file saat ini sebelum menggantinya.",
                     "Terapkan", close) { requestApply(listOf(card.id())) }
+                "Pulihkan Script" -> Confirm("Pulihkan script?",
+                    "Tutup Mobile Legends. Batalkan perubahan “${card.title()}” dan pertahankan script aktif lainnya.",
+                    "Pulihkan", close) { requestRestore(listOf(card.id())) }
                 "Hapus" -> Confirm("Hapus paket?", "Salinan “${card.title()}” akan dihapus dari Scripis.",
                     "Hapus", close, destructive = true) { deleteScripts(listOf(card.id())) }
                 "Ubah nama" -> RenameDialog(card, close)
@@ -790,7 +803,7 @@ private fun PackageRow(card: PackageActivity.PackageCard, enabled: Boolean, comp
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(card.title(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                 maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis)
-            Text("Siap pakai  ·  ${sizeLabel(card.bytes())}", color = Color(0xffdcf4f4),
+            Text("${if (card.active()) "Diterapkan" else "Siap pakai"}  ·  ${sizeLabel(card.bytes())}", color = Color(0xffdcf4f4),
                 style = MaterialTheme.typography.labelMedium)
         }
         if (selecting) {
@@ -811,6 +824,7 @@ private fun SelectionPanel(
     count: Int,
     onlySelected: Boolean,
     allSelected: Boolean,
+    restoreCount: Int, restore: () -> Unit,
     showSelection: () -> Unit,
     selectAll: () -> Unit,
     close: () -> Unit,
@@ -834,7 +848,8 @@ private fun SelectionPanel(
         }
         ActionLine(Icons.Default.PlayArrow, "Terapkan $count script", Mint, applyScripts)
         HorizontalDivider(color = Line)
-        ActionLine(Icons.Default.Delete, "Hapus $count script", Red, deleteScripts)
+        if (restoreCount > 0) ActionLine(Icons.Default.Refresh, "Pulihkan $restoreCount script", Mint, restore)
+        else ActionLine(Icons.Default.Delete, "Hapus $count script", Red, deleteScripts)
     }
 }
 

@@ -15,8 +15,11 @@ public final class InstallService extends IPackageInstaller.Stub {
         applicationUid = context.getApplicationInfo().uid;
     }
 
-    @Override public synchronized String apply(ParcelFileDescriptor source) {
-        try (var input = new ParcelFileDescriptor.AutoCloseInputStream(source)) {
+    @Override public synchronized String apply(ParcelFileDescriptor source, ParcelFileDescriptor previous,
+            ParcelFileDescriptor next, String id, boolean restore, ICommit commit) {
+        try (var input = new ParcelFileDescriptor.AutoCloseInputStream(source);
+             var before = previous == null ? null : new ParcelFileDescriptor.AutoCloseInputStream(previous);
+             var after = new ParcelFileDescriptor.AutoCloseOutputStream(next)) {
             int caller = Binder.getCallingUid();
             if (caller != applicationUid) throw new SecurityException("Pemanggil tidak diizinkan.");
             Path storage = Paths.get("/storage/emulated", Integer.toString(caller / 100000));
@@ -25,7 +28,10 @@ public final class InstallService extends IPackageInstaller.Stub {
                     .resolve("Android/data/" + Archive.GAME))) {
                 throw new IOException("Folder Mobile Legends tidak tersedia untuk Shizuku.");
             }
-            install(input, root);
+            install(input, root, before, after, id, restore, () -> {
+                try { return commit.publish(); }
+                catch (android.os.RemoteException e) { throw new IOException(e); }
+            });
             return null;
         } catch (Exception e) {
             return e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
@@ -33,6 +39,13 @@ public final class InstallService extends IPackageInstaller.Stub {
     }
 
     static void install(java.io.InputStream input, Path root) throws IOException {
+        install(input, root, null, null, null, false, () -> true);
+    }
+
+    interface Publish { boolean run() throws IOException; }
+
+    static void install(java.io.InputStream input, Path root, java.io.InputStream before,
+            java.io.OutputStream after, String id, boolean restore, Publish publish) throws IOException {
         Path stage = Files.createTempDirectory(root, ".scripis-");
         List<Path> created = new ArrayList<>();
         Map<Path, Path> replaced = new LinkedHashMap<>();
@@ -44,19 +57,27 @@ public final class InstallService extends IPackageInstaller.Stub {
             }
             Path fresh = Files.createDirectory(stage.resolve("new"));
             Path backup = Files.createDirectory(stage.resolve("backup"));
-            try (ZipFile zip = new ZipFile(archive.toFile())) {
+            Path history = stage.resolve("history.zip");
+            if (before != null) try (var out = Files.newOutputStream(history)) {
+                Archive.copy(before, out, Backup.LIMIT);
+            }
+            try (ZipFile oldHistory = before == null ? null : new ZipFile(history.toFile());
+                 ZipFile zip = new ZipFile(archive.toFile())) {
                 List<Archive.Item> items = Archive.inspect(zip, true);
                 for (Archive.Item item : items) {
                     Path target = root.resolve(item.path());
                     checkTarget(root, target, item.entry() == null);
-                    if (item.entry() == null) continue;
+                    if (restore || item.entry() == null) continue;
                     Path file = fresh.resolve(item.path());
                     Files.createDirectories(file.getParent());
                     try (var output = Files.newOutputStream(file)) {
                         Archive.write(zip, item.entry(), output);
                     }
                 }
+                Set<String> changes = after == null ? null :
+                        History.prepare(root, fresh, items, oldHistory, after, id, restore);
                 for (Archive.Item item : items) {
+                    if (restore && !changes.contains(item.path())) continue;
                     Path target = root.resolve(item.path());
                     checkTarget(root, target, item.entry() == null);
                     if (item.entry() == null) {
@@ -73,9 +94,11 @@ public final class InstallService extends IPackageInstaller.Stub {
                         created.add(target);
                         continue;
                     }
-                    replace(fresh.resolve(item.path()), target);
+                    if (restore && !Files.exists(fresh.resolve(item.path()))) Files.delete(target);
+                    else replace(fresh.resolve(item.path()), target);
                 }
             }
+            if (!publish.run()) throw new IOException("Riwayat gagal disimpan.");
         } catch (IOException | RuntimeException error) {
             IOException rollback = null;
             for (var entry : replaced.entrySet()) {

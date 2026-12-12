@@ -1,7 +1,8 @@
 package dev.scripis;
+import dev.scripis.ICommit;
 import android.os.ParcelFileDescriptor;
 
 interface IPackageInstaller {
-    String apply(in ParcelFileDescriptor source) = 0;
+    String apply(in ParcelFileDescriptor source, in ParcelFileDescriptor previous, in ParcelFileDescriptor next, String id, boolean restore, ICommit commit) = 0;
     void destroy() = 16777114;
 }

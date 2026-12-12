@@ -36,6 +36,35 @@ public abstract class PackageActivity extends ComponentActivity {
     private boolean settings;
     private boolean busy;
     private boolean bound;
+    private boolean restoring;
+    private File history;
+    private volatile Set<String> active = Set.of();
+    private volatile boolean historyError;
+
+    private void readHistory() {
+        try { active = History.active(history); historyError = false; }
+        catch (IOException e) { historyError = true; }
+    }
+
+    protected long historyBytes() { return history.length(); }
+
+    private String change(IPackageInstaller service, String id, boolean undo) throws Exception {
+        if (historyError) return "Riwayat tidak dapat dibaca.";
+        File temp = File.createTempFile("history-", ".tmp", getFilesDir());
+        try (var descriptor = ParcelFileDescriptor.open(file(id), ParcelFileDescriptor.MODE_READ_ONLY);
+             var before = !history.exists() ? null : ParcelFileDescriptor.open(history, ParcelFileDescriptor.MODE_READ_ONLY);
+             var after = ParcelFileDescriptor.open(temp, ParcelFileDescriptor.MODE_WRITE_ONLY)) {
+            return service.apply(descriptor, before, after, id, undo, new ICommit.Stub() {
+                @Override public boolean publish() {
+                    if (Binder.getCallingUid() != 2000 && Binder.getCallingUid() != 0) return false;
+                    return temp.renameTo(history);
+                }
+            });
+        } finally {
+            temp.delete();
+            readHistory();
+        }
+    }
     private List<String> pending;
     private String status = "";
     private boolean statusError;
@@ -48,15 +77,13 @@ public abstract class PackageActivity extends ComponentActivity {
             if (!bound || !busy || ids == null) return;
             pending = null;
             var service = IPackageInstaller.Stub.asInterface(binder);
+            boolean undo = restoring;
             worker.execute(() -> {
-                Batch.Result result = Batch.execute(ids, id -> {
-                    try (var descriptor = ParcelFileDescriptor.open(file(id), ParcelFileDescriptor.MODE_READ_ONLY)) {
-                        return service.apply(descriptor);
-                    }
-                });
+                Batch.Result result = Batch.execute(ids, id -> change(service, id, undo));
                 main.post(() -> {
+                    cachedNames = null;
                     releaseService();
-                    report(ids, result, "diterapkan");
+                    report(ids, result, undo ? "dipulihkan" : "diterapkan");
                 });
             });
         }
@@ -70,6 +97,8 @@ public abstract class PackageActivity extends ComponentActivity {
         super.onCreate(state);
         packages = new File(getFilesDir(), "packages");
         packages.mkdirs();
+        history = new File(getFilesDir(), "history.zip");
+        readHistory();
         library = getSharedPreferences("library", MODE_PRIVATE);
         settings = state != null && state.getBoolean("settings");
         serviceArgs = new Shizuku.UserServiceArgs(new ComponentName(this, InstallService.class))
@@ -105,7 +134,7 @@ public abstract class PackageActivity extends ComponentActivity {
         super.onDestroy();
     }
 
-    public record PackageCard(String id, String title, long bytes, long added) {}
+    public record PackageCard(String id, String title, long bytes, long added, boolean active) {}
     public record ScreenState(boolean settings, boolean busy, String status, boolean error,
                               boolean installed, boolean shizukuRunning, boolean shizukuAllowed, List<PackageCard> packages) {
         public boolean showAccess(boolean hidden) { return !shizukuAllowed || !hidden; }
@@ -128,7 +157,7 @@ public abstract class PackageActivity extends ComponentActivity {
             names.forEach((id, title) -> {
                 File script = file(id);
                 if (script.isFile()) {
-                    cards.add(new PackageCard(id, title.toString(), script.length(), script.lastModified()));
+                    cards.add(new PackageCard(id, title.toString(), script.length(), script.lastModified(), active.contains(id)));
                 }
             });
             cards.sort(Comparator.comparing(PackageCard::title, String.CASE_INSENSITIVE_ORDER));
@@ -306,6 +335,10 @@ public abstract class PackageActivity extends ComponentActivity {
     }
 
     protected void deleteScripts(List<String> ids) {
+        if (historyError || !Collections.disjoint(ids, active)) {
+            feedback("Pulihkan script aktif sebelum menghapusnya.", true);
+            return;
+        }
         if (busy || ids.isEmpty()) return;
         begin();
         worker.execute(() -> {
@@ -324,13 +357,17 @@ public abstract class PackageActivity extends ComponentActivity {
         });
     }
 
-    protected void requestApply(List<String> ids) {
+    protected void requestApply(List<String> ids) { requestChange(ids, false); }
+    protected void requestRestore(List<String> ids) { requestChange(ids, true); }
+
+    private void requestChange(List<String> ids, boolean undo) {
         if (busy || ids.isEmpty()) return;
         if (!Shizuku.pingBinder()) {
             render();
             accessFailed();
             return;
         }
+        restoring = undo;
         pending = new ArrayList<>(ids);
         begin();
         try {

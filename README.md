@@ -43,7 +43,15 @@ Tekan lama kartu pertama, lalu ketuk kartu lain. Tanda centang menunjukkan scrip
 
 - **Terapkan** memproses script satu per satu sesuai urutan pilihan. Pilih semua menambahkan sisa script sesuai urutan tampilan. Jika dua file memiliki jalur sama, file dari script terakhir akan digunakan.
 - Jika satu script gagal, pemrosesan berhenti. Script yang selesai sebelumnya tetap terpasang. Periksa jumlah yang berhasil sebelum mencoba kembali.
-- **Hapus** menghapus salinan yang dipilih dari koleksi Scripis. ZIP asli dan file yang telah diterapkan tetap tersimpan.
+- **Hapus** menghapus salinan yang dipilih dari koleksi Scripis. Pulihkan script aktif sebelum menghapusnya. ZIP asli tetap tersimpan.
+
+## Pulihkan perubahan game
+
+Sejak 1.5.5, Scripis mencadangkan isi file sebelum penerapan pertama yang tercatat. Tutup game dan aktifkan Shizuku. Ketuk **⋮ → Pulihkan Script**, tekan lama untuk memulihkan beberapa pilihan, atau buka **Pengelola penyimpanan → Pulihkan semua script**. Paket tetap ada di koleksi.
+
+Jika dua script mengubah file yang sama, versi dari script aktif yang terakhir diterapkan akan dipakai. Setelah semuanya dipulihkan, file kembali ke kondisi awal atau dihapus jika semula tidak ada. Folder kosong dapat tertinggal. Jika isi file tujuan berubah di luar Scripis, pemulihan yang akan menimpanya dihentikan.
+
+Riwayat lokal maksimal 8 GiB dan perlu ruang tambahan untuk salinan sementara saat proses berjalan. Riwayat tidak disertakan dalam ZIP ekspor. Pulihkan sebelum menghapus data atau mencopot Scripis. Perubahan lama sebelum 1.5.5 tidak dapat dibatalkan secara retroaktif. Menerapkan ulang sekarang akan mencadangkan kondisi saat ini.
 
 ## Koleksi dan cadangan
 
