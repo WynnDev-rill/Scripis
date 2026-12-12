@@ -79,7 +79,7 @@ ZIP yang langsung berisi `Art/`, `Audio/`, dan `UI/` dapat diimpor tanpa menamba
 
 Paket aset dengan salah satu folder `Art`, `UI`, atau `Audio` bisa langsung diimpor, termasuk dalam folder pembungkus. Scripis melengkapi induk `files/dragon2017/assets/` dan membuat folder kategori yang belum ada sebagai direktori kosong. Jalur di bawah kategori tetap dipertahankan. Contohnya, `Art/skin.bin` menjadi `files/dragon2017/assets/Art/skin.bin`, dan `files/assets/UI/item.bin` menjadi `files/dragon2017/assets/UI/item.bin`.
 
-File yang sudah berada langsung di dalam `assets/` tetap berada di folder aset, sehingga Scripis tidak menebak kategorinya. Semua file harus berasal dari satu folder pembungkus. Arsip kosong, struktur ambigu, entri yang bertabrakan, dan jalur keluar folder ditolak. Batas isi 512 MiB dan maksimal 20.000 entri. Salinan dan nama di Scripis terpisah dari ZIP asli.
+File yang sudah berada langsung di dalam `assets/` tetap berada di folder aset, sehingga Scripis tidak menebak kategorinya. Saat mengimpor paket aset, Scripis melewati folder dan file tanpa tujuan yang dikenali (misalnya `Bonus/info.txt`). Berkas tersebut tetap di ZIP asli dan tidak masuk cadangan. Folder tambahan dengan jalur tujuan yang jelas di bawah `files/`, `dragon2017/`, atau `assets/` tetap disertakan. Semua jalur yang dipetakan harus berasal dari satu folder pembungkus. Arsip kosong, struktur ambigu, entri yang bertabrakan, dan jalur keluar folder ditolak. Batas isi 512 MiB dan maksimal 20.000 entri. Salinan dan nama di Scripis terpisah dari ZIP asli.
 
 Penerapan memvalidasi paket lagi, menyiapkan file dan memeriksa konflik terlebih dahulu. Penerapan mencoba memulihkan file sebelumnya jika penyalinan gagal. Hindari menghentikan Shizuku atau perangkat selama penyalinan.
 

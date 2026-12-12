@@ -170,6 +170,31 @@ public class ArchiveTest {
         }
     }
 
+    @Test public void ignoresUnmappedFourthFolderAndEmptySiblings() throws Exception {
+        checkRoot("Art/a", "Audio/b", "UI/c", "Bonus/", "Bonus/info.txt", "Kosong/");
+        rejects("Art/a", "Bonus/../escape");
+        rejects("Bonus/info.txt", "Kosong/");
+    }
+
+    @Test public void acceptsExtrasBeforeWrappedCategoriesAndKeepsExplicitDestinations() throws Exception {
+        for (String root : new String[]{"Paket/", ""}) {
+            File source = archive("Catatan/baca.txt", root + "Bonus/", root + "Bonus/info.txt",
+                    root + "files/Resources/x", root + "dragon2017/Extra/y",
+                    root + "assets/Other/z", root + "Art/a", root + "UI/b", root + "Audio/c");
+            File output = temp.newFile();
+            LockedZip.normalize(source, output, null);
+            try (var zip = new ZipFile(output)) {
+                Archive.inspect(zip, true);
+                assertEquals(6, zip.stream().filter(e -> !e.isDirectory()).count());
+                for (String path : new String[]{"files/Resources/x", "files/dragon2017/Extra/y",
+                        "files/dragon2017/assets/Other/z", "files/dragon2017/assets/Art/a",
+                        "files/dragon2017/assets/UI/b", "files/dragon2017/assets/Audio/c"}) {
+                    assertArrayEquals(new byte[]{0, (byte) 255, 42}, zip.getInputStream(zip.getEntry(path)).readAllBytes());
+                }
+            }
+        }
+    }
+
     private void rejects(String... names) throws Exception {
         File input = archive(names);
         File output = temp.newFile();

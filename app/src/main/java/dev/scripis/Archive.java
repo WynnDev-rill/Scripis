@@ -34,6 +34,7 @@ final class Archive {
         Set<String> ancestors = new HashSet<>();
         String wrapper = null;
         boolean assetPackage = false;
+        boolean unmapped = false;
         long total = 0;
         if (zip.size() > ENTRIES) throw new IOException("Terlalu banyak entri ZIP.");
         for (ZipEntry entry : Collections.list(zip.entries())) {
@@ -51,9 +52,14 @@ final class Archive {
                 directories.add(name);
                 continue;
             }
+            long size = entry.getSize();
+            if (size < 0 || size > LIMIT - total) throw new IOException("Isi ZIP melebihi 512 MiB.");
+            total += size;
             Location location = locate(name, normalized);
             if (location == null) {
-                throw new IOException("Tujuan file ZIP tidak dikenali. Cari folder files, dragon2017, assets, Art, UI, atau Audio.");
+                // An optional sibling may appear before the first asset.
+                unmapped = true;
+                continue;
             }
             if (wrapper != null && !wrapper.equals(location.wrapper())) {
                 throw new IOException("ZIP memiliki lebih dari satu direktori tujuan. Periksa " + name + ".");
@@ -63,19 +69,20 @@ final class Archive {
                 if (!ancestors.add(name.substring(0, slash))) break;
             }
             assetPackage |= location.path().startsWith(ASSETS);
-            long size = entry.getSize();
-            if (size < 0 || size > LIMIT - total) throw new IOException("Isi ZIP melebihi 512 MiB.");
-            total += size;
             if (entries.putIfAbsent(location.path(), entry) != null) {
                 throw new IOException("Dua file ZIP menuju jalur yang sama.");
             }
+        }
+        boolean allowExtras = !normalized && assetPackage;
+        if (unmapped && !allowExtras) {
+            throw new IOException("Tujuan file ZIP tidak dikenali. Cari folder files, dragon2017, assets, Art, UI, atau Audio.");
         }
         if (entries.isEmpty()) throw new IOException("ZIP tidak memiliki file script.");
         for (String directory : directories) {
             Location location = locate(directory + "/", normalized);
             if (location != null && wrapper.equals(location.wrapper())) {
                 entries.putIfAbsent(location.path(), null);
-            } else if (!ancestors.contains(directory)) {
+            } else if (!ancestors.contains(directory) && !(allowExtras && location == null)) {
                 throw new IOException("Tujuan folder ZIP tidak dikenali.");
             }
         }
