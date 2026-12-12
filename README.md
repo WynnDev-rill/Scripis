@@ -43,7 +43,7 @@ Tekan lama kartu pertama, lalu ketuk kartu lain. Tanda centang menunjukkan scrip
 
 - **Terapkan** memproses script satu per satu sesuai urutan pilihan. Pilih semua menambahkan sisa script sesuai urutan tampilan. Jika dua file memiliki jalur sama, file dari script terakhir akan digunakan.
 - Jika satu script gagal, pemrosesan berhenti. Script yang selesai sebelumnya tetap terpasang. Periksa jumlah yang berhasil sebelum mencoba kembali.
-- **Hapus** menghapus salinan yang dipilih dari koleksi Scripis. Lepas script aktif sebelum menghapusnya. ZIP asli tetap tersimpan.
+- **Hapus** menghapus salinan yang dipilih dari koleksi Scripis. Untuk script aktif, konfirmasi **Lepas dan hapus**. Jika pelepasan gagal, pilihan tetap di koleksi. ZIP asli tetap tersimpan.
 
 ## Lepas Script
 

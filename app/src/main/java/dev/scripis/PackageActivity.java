@@ -37,6 +37,7 @@ public abstract class PackageActivity extends ComponentActivity {
     private boolean busy;
     private boolean bound;
     private boolean restoring;
+    private List<String> removeAfterDetach;
     private File history;
     private volatile Set<String> active = Set.of();
     private volatile boolean historyError;
@@ -84,11 +85,18 @@ public abstract class PackageActivity extends ComponentActivity {
             pending = null;
             var service = IPackageInstaller.Stub.asInterface(binder);
             boolean undo = restoring;
+            var removing = removeAfterDetach;
+            removeAfterDetach = null;
             worker.execute(() -> {
                 Batch.Result result = Batch.execute(ids, id -> change(service, id, undo));
                 main.post(() -> {
                     cachedNames = null;
                     releaseService();
+                    if (removing != null && result.error() == null) {
+                        busy = false;
+                        deleteScripts(removing);
+                        return;
+                    }
                     report(ids, result, undo ? "dilepas" : "diterapkan");
                 });
             });
@@ -363,10 +371,14 @@ public abstract class PackageActivity extends ComponentActivity {
         });
     }
 
-    protected void requestApply(List<String> ids) { requestChange(ids, false); }
-    protected void requestRestore(List<String> ids) { requestChange(ids, true); }
+    protected void requestApply(List<String> ids) { requestChange(ids, false, null); }
+    protected void requestRestore(List<String> ids) { requestChange(ids, true, null); }
 
-    private void requestChange(List<String> ids, boolean undo) {
+    protected void requestRemoval(List<String> ids, List<String> applied) {
+        requestChange(applied, true, new ArrayList<>(ids));
+    }
+
+    private void requestChange(List<String> ids, boolean undo, List<String> removing) {
         if (busy || ids.isEmpty()) return;
         if (!Shizuku.pingBinder()) {
             render();
@@ -374,6 +386,7 @@ public abstract class PackageActivity extends ComponentActivity {
             return;
         }
         restoring = undo;
+        removeAfterDetach = removing;
         pending = new ArrayList<>(ids);
         begin();
         try {

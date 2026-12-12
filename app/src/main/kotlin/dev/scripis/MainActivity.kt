@@ -487,10 +487,11 @@ class MainActivity : PackageActivity() {
                                     item { Section("Panduan", Icons.Default.Info) {
                                         Entry(Icons.Default.Add, "Impor script", "Ketuk + di tab Script dan pilih ZIP. Scripis merapikan salinan paket.")
                                         Entry(Icons.Default.PlayArrow, "Terapkan script", "Tutup game, jalankan Shizuku, lalu ketuk ⋮ pada script dan pilih Terapkan Script.")
+                                        Entry(Icons.Default.Refresh, "Lepas Script", "Tutup game dan aktifkan Shizuku. Ketuk ⋮ pada script aktif, lalu pilih Lepas Script. ZIP tetap di koleksi. Buka Mobile Legends dan periksa resource yang perlu diunduh ulang.")
                                         Entry(Icons.Default.Refresh, "Pindahkan koleksi", "Ekspor ZIP di Pengelola penyimpanan, lalu pulihkan ZIP utuh di perangkat lain.")
                                     } }
                                     item { Section("Proyek", Icons.Default.Star) {
-                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.5.6 mencatat jalur tanpa mencadangkan file asli baru. Setelah melepas script, periksa resource di Mobile Legends.")
+                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.5.7 memisahkan Lepas Script dan Hapus serta memperbarui panduan Shizuku.")
                                         Entry(Icons.Default.AccountCircle, "Kredit", "WynnDev-rill · Kotlin · Jetpack Compose · Material 3")
                                         Entry(Icons.Default.Lock, "Shizuku API", "RikkaApps · Lisensi MIT") { browse("https://github.com/RikkaApps/Shizuku-API") }
                                     } }
@@ -545,14 +546,16 @@ class MainActivity : PackageActivity() {
             val names = cards.associate { it.id() to it.title() }
             val preview = ids.take(4).mapIndexed { i, id -> "${i + 1}. ${names[id]}" }.joinToString("\n")
             val suffix = if (ids.size > 4) "\n+ ${ids.size - 4} lainnya" else ""
-            val detail = if (deleting) "Hanya salinan dalam koleksi Scripis yang akan dihapus."
+            val detach = deleting && restorable.isNotEmpty()
+            val detail = if (detach) REMOVE_ACTIVE
+                else if (deleting) "Hanya salinan dalam koleksi Scripis yang akan dihapus."
                 else if (action.startsWith("Lepas")) "Tutup Mobile Legends. File yang tidak dipakai script lain akan dihapus jika tidak ada cadangan lama. Game mungkin perlu mengunduh ulang resource."
                 else "Tutup Mobile Legends. File asli akan ditimpa tanpa cadangan baru. Jika jalur sama, script terakhir yang berlaku."
-            Confirm("$action ${ids.size} script?", "$detail\n\n$preview$suffix", action,
+            Confirm("$action ${ids.size} script?", "$detail\n\n$preview$suffix", if (detach) "Lepas dan hapus" else action,
                 { batchAction = null }, deleting) {
                 clearSelection()
                 closeSearch()
-                if (deleting) deleteScripts(ids) else if (action.startsWith("Lepas")) requestRestore(ids) else requestApply(ids)
+                if (detach) requestRemoval(ids, restorable) else if (deleting) deleteScripts(ids) else if (action.startsWith("Lepas")) requestRestore(ids) else requestApply(ids)
             }
         }
         if (filters) ModalBottomSheet(onDismissRequest = { filters = false }, containerColor = Panel) {
@@ -587,9 +590,9 @@ class MainActivity : PackageActivity() {
                     }
                     ActionLine(Icons.Default.PlayArrow, if (card.active()) "Terapkan ulang" else "Terapkan Script") { choose("Terapkan Script") }
                     ActionLine(Icons.Default.Edit, "Ubah nama") { choose("Ubah nama") }
-                    HorizontalDivider(color = Line)
                     if (card.active()) ActionLine(Icons.Default.Refresh, "Lepas Script", Mint) { choose("Lepas Script") }
-                    else ActionLine(Icons.Default.Delete, "Hapus", Red) { choose("Hapus") }
+                    HorizontalDivider(color = Line)
+                    ActionLine(Icons.Default.Delete, "Hapus", Red) { choose("Hapus") }
                 }
             }
         }
@@ -603,7 +606,10 @@ class MainActivity : PackageActivity() {
                 "Lepas Script" -> Confirm("Lepas script?",
                     "Tutup Mobile Legends. File “${card.title()}” yang tidak dipakai script lain akan dihapus jika tidak ada cadangan lama. Periksa resource game setelahnya.",
                     "Lepas", close) { requestRestore(listOf(card.id())) }
-                "Hapus" -> Confirm("Hapus paket?", "Salinan “${card.title()}” akan dihapus dari Scripis.",
+                "Hapus" -> if (card.active()) Confirm("Hapus “${card.title()}”?", REMOVE_ACTIVE,
+                    "Lepas dan hapus", close, destructive = true) {
+                    requestRemoval(listOf(card.id()), listOf(card.id()))
+                } else Confirm("Hapus paket?", "Salinan “${card.title()}” akan dihapus dari Scripis.",
                     "Hapus", close, destructive = true) { deleteScripts(listOf(card.id())) }
                 "Ubah nama" -> RenameDialog(card, close)
             }
@@ -696,6 +702,8 @@ private fun FilterGlyph() {
         }
     }
 }
+
+private const val REMOVE_ACTIVE = "Tutup Mobile Legends dan aktifkan Shizuku. Script aktif akan dilepas sebelum pilihan dihapus dari koleksi. ZIP asli tetap ada. Game mungkin perlu mengunduh ulang resource."
 
 private enum class Page(val title: String) {
     Scripts("Script"), Settings("Pengaturan"), Look("Tampilan"), Storage("Pengelola penyimpanan"),
@@ -847,9 +855,9 @@ private fun SelectionPanel(
             RoundAction("Keluar dari mode pilihan", false, close) { Icon(Icons.Default.Close, null) }
         }
         ActionLine(Icons.Default.PlayArrow, "Terapkan $count script", Mint, applyScripts)
-        HorizontalDivider(color = Line)
         if (restoreCount > 0) ActionLine(Icons.Default.Refresh, "Lepas $restoreCount script", Mint, restore)
-        else ActionLine(Icons.Default.Delete, "Hapus $count script", Red, deleteScripts)
+        HorizontalDivider(color = Line)
+        ActionLine(Icons.Default.Delete, "Hapus $count script", Red, deleteScripts)
     }
 }
 
@@ -883,7 +891,7 @@ private fun SetupSteps() {
         "Buka Shizuku, pilih metode komputer, lalu jalankan perintah yang ditampilkan di terminal komputer."
     )
     Section(if (wireless) "Lewat Wi-Fi · Android 11+" else "Lewat komputer · Android 8–10", Icons.Default.PlayArrow) {
-        (steps + "Kembali ke Scripis, ketuk Minta izin lalu pilih Izinkan. Setelah HP dimulai ulang, jalankan Shizuku lagi.")
+        (steps + "Kembali ke Scripis, ketuk Minta izin lalu pilih Izinkan. Tidak perlu memulai ulang HP.")
             .forEachIndexed { index, step ->
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.size(26.dp).background(Color.White.copy(alpha = .10f), CircleShape), contentAlignment = Alignment.Center) {
