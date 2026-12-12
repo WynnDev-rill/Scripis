@@ -1,0 +1,40 @@
+name: Attach signed Android release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Fetch the signed APK and verify its release certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          apk="Scripis-$TAG.apk"
+          url="https://raw.githubusercontent.com/$GH_REPO/downloads"
+          curl --fail --location --retry 3 "$url/$apk" -o "$apk"
+          curl --fail --location --retry 3 "$url/$apk.sha256" -o "$apk.sha256"
+          sha256sum "$apk" | cmp - "$apk.sha256"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify --print-certs "$apk" > cert.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: d504620d0e54dbdf33d07a6aa27f044305c68ec990d10babe6ea41e6be7c7838' cert.txt
+          "$tools/aapt" dump badging "$apk" > package.txt
+          grep -F "package: name='dev.scripis'" package.txt | grep -F "versionName='${TAG#v}'"
+      - name: Attach verified files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "Scripis-$TAG.apk" "Scripis-$TAG.apk.sha256"
