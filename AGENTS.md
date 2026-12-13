@@ -1,6 +1,6 @@
 # Scripis
 
-Scripis is a native Android ZIP library for Mobile Legends. The UI uses Kotlin, Jetpack Compose, and Material 3. The archive parser, Activity integration, and Shizuku service use Java. User-facing text is in Indonesian.
+Scripis is a native Android ZIP library for Mobile Legends. The UI uses Kotlin, Jetpack Compose, and Material 3. The archive parser, Activity integration, and Shizuku/iAdb service use Java. User-facing text is in Indonesian.
 
 ## Working in this repository
 
@@ -14,7 +14,7 @@ Scripis is a native Android ZIP library for Mobile Legends. The UI uses Kotlin, 
 
 - Open a user-selected ZIP through Android Storage Access Framework. Never write to the selected URI. Persist the validated copy privately, and preserve every payload byte.
 - Accept only documented layouts. Add real ZIP fixtures or equivalent synthetic path manifests when extending recognition. Reject unsafe paths and conflicting file/folder names.
-- Pass only a file descriptor to the Shizuku user service. Keep the destination fixed and derived from the calling Android user. Retain preflight validation, scoped writes, and rollback behavior.
+- Pass package and history data only via file descriptors to the selected Shizuku or iAdb user service. Gate iAdb and its provider on API 30+. Keep the destination fixed and derived from the calling Android user. Retain preflight validation, scoped writes, and rollback behavior.
 - Keep application ID `dev.scripis` and the release signing certificate stable. Increment versionCode for every published APK, and match versionName to the GitHub Release tag.
 - Increment the patch version for each release. After patch 9 increment the minor version and reset patch to 0 (1.5.9 → 1.6.0).
 - Keep sample scripts, private keys, and passwords outside Git. Publish releases and push branches only when authorized.

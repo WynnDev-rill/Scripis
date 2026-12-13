@@ -146,7 +146,7 @@ class MainActivity : PackageActivity() {
         var dialog by remember { mutableStateOf<Pair<PackageCard, String>?>(null) }
 
         val preferences = remember { getSharedPreferences("appearance", MODE_PRIVATE) }
-        var hideAccess by rememberSaveable(state.shizukuAllowed()) { mutableStateOf(false) }
+        var hideAccess by rememberSaveable(state.iadb(), state.allowed()) { mutableStateOf(false) }
         var hiddenTag by rememberSaveable { mutableStateOf("") }
         val update = available?.takeUnless { it.first == hiddenTag }
         var motion by remember { mutableStateOf(preferences.getBoolean("motion", true)) }
@@ -159,16 +159,16 @@ class MainActivity : PackageActivity() {
         var page by rememberSaveable { mutableStateOf(Page.Settings) }
         if (accessError) {
             AlertDialog(onDismissRequest = { accessError = false },
-                title = { Text("Akses Shizuku diperlukan") },
+                title = { Text("Akses ${state.backend()} diperlukan") },
                 text = { Text(when {
-                    !state.installed() -> "Pasang Shizuku untuk mengubah file game."
-                    !state.shizukuRunning() -> "Shizuku belum berjalan. Ketuk Mulai di Shizuku, lalu coba lagi."
-                    state.shizukuAllowed() -> "Akses sudah aktif. Silakan coba lagi."
-                    else -> "Izin Shizuku ditolak. Izinkan Scripis, lalu coba lagi."
+                    !state.installed() -> "Pasang ${state.backend()} untuk mengubah file game."
+                    !state.running() -> "${state.backend()} belum berjalan. Jalankan layanan di ${state.backend()}, lalu coba lagi."
+                    state.allowed() -> "Akses sudah aktif. Silakan coba lagi."
+                    else -> "Izin ${state.backend()} ditolak. Izinkan Scripis, lalu coba lagi."
                 }) },
                 confirmButton = { TextButton({
                     accessError = false
-                    if (!state.shizukuAllowed()) openShizuku()
+                    if (!state.allowed()) openAccess()
                 }) { Text(state.accessAction()) } },
                 dismissButton = { TextButton({
                     accessError = false
@@ -268,7 +268,7 @@ class MainActivity : PackageActivity() {
                                     if (nested) IconButton({ go(Page.Settings) }) {
                                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Kembali")
                                     }
-                                    Text(current.title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
+                                    Text(if (current == Page.Guide) "Panduan ${state.backend()}" else current.title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold)
                                     if (!nested) RoundAction("Cari pengaturan", false, { searching = true }) {
                                         Icon(Icons.Default.Search, null)
@@ -341,15 +341,15 @@ class MainActivity : PackageActivity() {
                         if (settings) {
                             val matches = { terms: String -> terms.contains(query.trim(), ignoreCase = true) }
                             val access = when {
-                                state.shizukuAllowed() -> "Terhubung dan diizinkan"
-                                state.shizukuRunning() -> "Ketuk untuk memberi izin"
-                                else -> "Buka Shizuku untuk mengaktifkan akses"
+                                state.allowed() -> "Terhubung dan diizinkan"
+                                state.running() -> "Ketuk untuk memberi izin"
+                                else -> "Buka ${state.backend()} untuk mengaktifkan akses"
                             }
                             when (destination) {
                                 Page.Settings -> {
                                     val groups = listOf(
                                         Group("Umum", "Tampilan warna gerakan latar tema daftar ringkas garis tepi hitam ukuran kartu", Icons.Default.Settings),
-                                        Group("Pemasangan", "Akses izin Shizuku panduan unduh debugging", Icons.Default.Lock),
+                                        Group("Pemasangan", "Akses izin Shizuku iAdb panduan unduh debugging", Icons.Default.Lock),
                                         Group("Pembaruan", "Periksa pembaruan otomatis versi GitHub rilis", Icons.Default.Refresh),
                                         Group("File", "Pengelola penyimpanan cadangan ekspor unduh pulihkan ZIP", Icons.AutoMirrored.Filled.List),
                                         Group("Tentang", "Scripis bantuan info catatan perubahan kredit versi", Icons.Default.Info)
@@ -360,9 +360,15 @@ class MainActivity : PackageActivity() {
                                             when (group.title) {
                                                 "Umum" -> Entry(Icons.Default.Settings, "Tampilan", "Tema, warna kartu, dan animasi") { go(Page.Look) }
                                                 "Pemasangan" -> {
-                                                    Entry(Icons.Default.Lock, "Akses Shizuku", access,
-                                                    enabled = !state.busy(), action = if (state.shizukuAllowed()) null else ::openShizuku)
-                                                    Entry(Icons.Default.Info, "Panduan Shizuku", "Unduh, jalankan, dan beri izin") { go(Page.Guide) }
+                                                    Entry(Icons.Default.Lock, "Akses Shizuku",
+                                                        if (!state.iadb()) access else "Ketuk untuk memakai Shizuku",
+                                                        enabled = !state.busy(), action = if (!state.iadb() && state.allowed()) null else ({ chooseAccess(false) }))
+                                                    if (android.os.Build.VERSION.SDK_INT >= 30) {
+                                                        Entry(Icons.Default.Lock, "Akses iAdb",
+                                                            if (state.iadb()) access else "Ketuk untuk memakai iAdb sebagai pengganti Shizuku",
+                                                            enabled = !state.busy(), action = if (state.iadb() && state.allowed()) null else ({ chooseAccess(true) }))
+                                                    }
+                                                    Entry(Icons.Default.Info, "Panduan ${state.backend()}", "Unduh, jalankan, dan beri izin") { go(Page.Guide) }
                                                 }
                                                 "Pembaruan" -> {
                                                     Entry(Icons.Default.Refresh, "Periksa pembaruan", updateMessage,
@@ -386,13 +392,13 @@ class MainActivity : PackageActivity() {
                                 }
                                 Page.Guide -> {
                                     item { Section("Persiapan", Icons.Default.Lock) {
-                                        Entry(Icons.Default.Add, "Unduh Shizuku", "Buka Google Play Store", action = ::downloadShizuku)
+                                        Entry(Icons.Default.Add, "Unduh ${state.backend()}", "Buka Google Play Store", action = ::downloadAccess)
                                     } }
-                                    item { SetupSteps() }
+                                    item { SetupSteps(state.iadb()) }
                                     item { Section("Akses Scripis", Icons.Default.Check) {
-                                        Entry(Icons.Default.Lock, if (state.shizukuAllowed()) "Akses Shizuku" else state.accessAction(),
-                                            access, enabled = !state.busy(), action = if (state.shizukuAllowed()) null else ::openShizuku)
-                                        Entry(Icons.Default.Info, "Panduan resmi", "Lihat cara lain menjalankan Shizuku") {
+                                        Entry(Icons.Default.Lock, if (state.allowed()) "Akses ${state.backend()}" else state.accessAction(),
+                                            access, enabled = !state.busy(), action = if (state.allowed()) null else ::openAccess)
+                                        if (!state.iadb()) Entry(Icons.Default.Info, "Panduan resmi", "Lihat cara lain menjalankan Shizuku") {
                                             browse("https://shizuku.rikka.app/guide/setup/")
                                         }
                                     } }
@@ -477,7 +483,7 @@ class MainActivity : PackageActivity() {
                                         Image(painterResource(R.drawable.ic_launcher), null, Modifier.size(82.dp).clip(CardShape))
                                         Heading("Scripis")
                                         Text("Versi ${BuildConfig.VERSION_NAME}", color = Muted)
-                                        Text("Pengelola script Mobile Legends untuk menyiapkan ZIP, menyimpan koleksi, dan menerapkan script melalui Shizuku.",
+                                        Text("Pengelola script Mobile Legends untuk menyiapkan ZIP, menyimpan koleksi, dan menerapkan script melalui Shizuku atau iAdb.",
                                             textAlign = TextAlign.Center)
                                         OutlinedButton({ browse(Releases.PAGE) }) { Text("GitHub Releases") }
                                         TextButton({ browse("https://github.com/WynnDev-rill/Scripis") }) { Text("Repositori Scripis") }
@@ -486,13 +492,14 @@ class MainActivity : PackageActivity() {
                                 Page.Help -> {
                                     item { Section("Panduan", Icons.Default.Info) {
                                         Entry(Icons.Default.Add, "Impor script", "Ketuk + di tab Script dan pilih ZIP. Scripis merapikan salinan paket.")
-                                        Entry(Icons.Default.PlayArrow, "Terapkan script", "Tutup game, jalankan Shizuku, lalu ketuk ⋮ pada script dan pilih Terapkan Script.")
-                                        Entry(Icons.Default.Refresh, "Lepas Script", "Tutup game dan aktifkan Shizuku. Ketuk ⋮ pada script aktif, lalu pilih Lepas Script. ZIP tetap di koleksi. Buka Mobile Legends dan periksa resource yang perlu diunduh ulang.")
+                                        Entry(Icons.Default.PlayArrow, "Terapkan script", "Tutup game, jalankan ${state.backend()}, lalu ketuk ⋮ pada script dan pilih Terapkan Script.")
+                                        Entry(Icons.Default.Refresh, "Lepas Script", "Tutup game dan aktifkan layanan akses. Ketuk ⋮ pada script aktif, lalu pilih Lepas Script. ZIP tetap di koleksi. Buka Mobile Legends dan periksa resource yang perlu diunduh ulang.")
                                         Entry(Icons.Default.Refresh, "Pindahkan koleksi", "Ekspor ZIP di Pengelola penyimpanan, lalu pulihkan ZIP utuh di perangkat lain.")
                                     } }
                                     item { Section("Proyek", Icons.Default.Star) {
-                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.5.7 memisahkan Lepas Script dan Hapus serta memperbarui panduan Shizuku.")
+                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.5.8 menambahkan pilihan akses iAdb untuk Android 11 ke atas.")
                                         Entry(Icons.Default.AccountCircle, "Kredit", "WynnDev-rill · Kotlin · Jetpack Compose · Material 3")
+                                        Entry(Icons.Default.Lock, "iAdb API", "FileContainer · Lisensi MIT") { browse("https://github.com/FileContainer/iAdb-api") }
                                         Entry(Icons.Default.Lock, "Shizuku API", "RikkaApps · Lisensi MIT") { browse("https://github.com/RikkaApps/Shizuku-API") }
                                     } }
                                 }
@@ -501,7 +508,7 @@ class MainActivity : PackageActivity() {
                         } else {
                             if (!selecting && (state.showAccess(hideAccess) || update != null)) {
                                 item(key = "notices") {
-                                    Notices(state, hideAccess, update?.first, ::openShizuku,
+                                    Notices(state, hideAccess, update?.first, ::openAccess,
                                         { hideAccess = true }, { release = update }, { hiddenTag = update?.first.orEmpty() })
                                 }
                             }
@@ -703,7 +710,7 @@ private fun FilterGlyph() {
     }
 }
 
-private const val REMOVE_ACTIVE = "Tutup Mobile Legends dan aktifkan Shizuku. Script aktif akan dilepas sebelum pilihan dihapus dari koleksi. ZIP asli tetap ada. Game mungkin perlu mengunduh ulang resource."
+private const val REMOVE_ACTIVE = "Tutup Mobile Legends dan aktifkan layanan akses. Script aktif akan dilepas sebelum pilihan dihapus dari koleksi. ZIP asli tetap ada. Game mungkin perlu mengunduh ulang resource."
 
 private enum class Page(val title: String) {
     Scripts("Script"), Settings("Pengaturan"), Look("Tampilan"), Storage("Pengelola penyimpanan"),
@@ -878,13 +885,15 @@ private fun Confirm(title: String, detail: String, confirm: String, close: () ->
 }
 
 @Composable
-private fun SetupSteps() {
+private fun SetupSteps(iadb: Boolean) {
     val wireless = android.os.Build.VERSION.SDK_INT >= 30
     val steps = if (wireless) listOf(
         "Sambungkan Wi-Fi. Di Setelan HP, ketuk Nomor bentukan 7 kali untuk membuka Opsi pengembang.",
         "Aktifkan Debugging nirkabel di Opsi pengembang.",
-        "Di Shizuku, ketuk Penyandingan dan izinkan notifikasi. Di Debugging nirkabel, pilih Sambungkan perangkat dengan kode.",
-        "Masukkan kode 6 digit lewat notifikasi Shizuku. Kembali ke Shizuku dan ketuk Mulai."
+        if (iadb) "Di iAdb, ketuk Pairing. Di Debugging nirkabel, pilih Sambungkan perangkat dengan kode."
+        else "Di Shizuku, ketuk Penyandingan dan izinkan notifikasi. Di Debugging nirkabel, pilih Sambungkan perangkat dengan kode.",
+        if (iadb) "Ikuti petunjuk iAdb untuk memasukkan kode penyandingan. Kembali ke iAdb lalu aktifkan Start iAdb."
+        else "Masukkan kode 6 digit lewat notifikasi Shizuku. Kembali ke Shizuku dan ketuk Mulai."
     ) else listOf(
         "Di Setelan HP, ketuk Nomor bentukan 7 kali. Buka Opsi pengembang dan aktifkan Debugging USB.",
         "Hubungkan HP ke komputer tepercaya dengan ADB. Izinkan debugging saat diminta.",
@@ -906,7 +915,7 @@ private fun SetupSteps() {
 @Composable
 private fun Notices(state: PackageActivity.ScreenState, hidden: Boolean, tag: String?,
                     grant: () -> Unit, hide: () -> Unit, update: () -> Unit, dismissUpdate: () -> Unit) {
-    val allowed = state.shizukuAllowed()
+    val allowed = state.allowed()
     val accessVisible = state.showAccess(hidden)
     val stacked = accessVisible && tag != null
     var expanded by rememberSaveable(tag, stacked) { mutableStateOf(false) }
@@ -914,15 +923,15 @@ private fun Notices(state: PackageActivity.ScreenState, hidden: Boolean, tag: St
         if (accessVisible) key(allowed) {
             Notice(
                 when {
-                    allowed -> "Akses Shizuku aktif"
-                    !state.installed() -> "Shizuku belum terpasang"
-                    !state.shizukuRunning() -> "Shizuku belum berjalan"
-                    else -> "Izin Shizuku diperlukan"
+                    allowed -> "Akses ${state.backend()} aktif"
+                    !state.installed() -> "${state.backend()} belum terpasang"
+                    !state.running() -> "${state.backend()} belum berjalan"
+                    else -> "Izin ${state.backend()} diperlukan"
                 },
                 when {
                     allowed -> "Script bisa diterapkan · Geser untuk menutup"
                     !state.installed() -> "Ketuk untuk mengunduh dari Google Play"
-                    !state.shizukuRunning() -> "Ketuk untuk membuka Shizuku, lalu pilih Mulai"
+                    !state.running() -> "Ketuk untuk menjalankan ${state.backend()}"
                     else -> "Ketuk untuk mengizinkan Scripis"
                 },
                 if (allowed) Icons.Default.Check else Icons.Default.Lock,

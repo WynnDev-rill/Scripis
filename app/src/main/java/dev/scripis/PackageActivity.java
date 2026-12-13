@@ -12,10 +12,36 @@ import java.io.*;
 import java.util.*;
 import java.util.concurrent.*;
 import rikka.shizuku.Shizuku;
+import com.iadb.Iadb;
 
 public abstract class PackageActivity extends ComponentActivity {
     private static final int GRANT = 2, APPLY = 3;
     private boolean checking;
+    private boolean iadb;
+    private static final String IADB = "com.iadb.helper";
+    private Iadb.UserServiceArgs iadbArgs;
+    private final Iadb.OnBinderReceivedListener iadbConnected = this::render;
+    private final Iadb.OnBinderDeadListener iadbDead = this::render;
+    private final Iadb.OnRequestPermissionResultListener iadbPermission =
+            (code, result) -> { if (iadb) permissionResult(code, result); };
+
+    private String backend() { return iadb ? "iAdb" : "Shizuku"; }
+    private boolean running() { return iadb ? Iadb.pingBinder() : Shizuku.pingBinder(); }
+    private boolean allowed() {
+        return (iadb ? Iadb.checkSelfPermission() : Shizuku.checkSelfPermission()) == PackageManager.PERMISSION_GRANTED;
+    }
+    private void ask(int code) {
+        if (iadb) Iadb.requestPermission(code);
+        else Shizuku.requestPermission(code);
+    }
+
+    protected void chooseAccess(boolean useIadb) {
+        if (busy || (useIadb && Build.VERSION.SDK_INT < 30)) return;
+        iadb = useIadb;
+        getSharedPreferences("appearance", MODE_PRIVATE).edit().putBoolean("iadb", iadb).apply();
+        feedback("", false);
+        if (!running() || !allowed()) openAccess();
+    }
     private final ActivityResultLauncher<String[]> zipPicker =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::importArchive);
     private final ActivityResultLauncher<String> backupWriter = registerForActivityResult(
@@ -24,10 +50,10 @@ public abstract class PackageActivity extends ComponentActivity {
             new ActivityResultContracts.OpenDocument(), uri -> transfer(uri, true));
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final Runnable bindTimeout = () -> finishInstall("Shizuku tidak merespons.");
+    private final Runnable bindTimeout = () -> finishInstall(backend() + " tidak merespons.");
     private final Shizuku.OnBinderReceivedListener connected = this::render;
     private final Shizuku.OnBinderDeadListener disconnected = this::render;
-    private final Shizuku.OnRequestPermissionResultListener permission = this::permissionResult;
+    private final Shizuku.OnRequestPermissionResultListener permission = (code, result) -> { if (!iadb) permissionResult(code, result); };
 
     private SharedPreferences library;
     private File packages;
@@ -103,7 +129,7 @@ public abstract class PackageActivity extends ComponentActivity {
         }
 
         @Override public void onServiceDisconnected(ComponentName name) {
-            if (pending != null && busy) finishInstall("Koneksi Shizuku terputus.");
+            if (pending != null && busy) finishInstall("Koneksi " + backend() + " terputus.");
         }
     };
 
@@ -117,6 +143,14 @@ public abstract class PackageActivity extends ComponentActivity {
         settings = state != null && state.getBoolean("settings");
         serviceArgs = new Shizuku.UserServiceArgs(new ComponentName(this, InstallService.class))
                 .daemon(false).processNameSuffix("installer").version(BuildConfig.VERSION_CODE);
+        if (Build.VERSION.SDK_INT >= 30) {
+            iadb = getSharedPreferences("appearance", MODE_PRIVATE).getBoolean("iadb", false);
+            iadbArgs = new Iadb.UserServiceArgs(new ComponentName(this, InstallService.class))
+                    .daemon(false).processNameSuffix("iadb_installer").version(BuildConfig.VERSION_CODE);
+            Iadb.addBinderReceivedListener(iadbConnected);
+            Iadb.addBinderDeadListener(iadbDead);
+            Iadb.addRequestPermissionResultListener(iadbPermission);
+        }
         Shizuku.addBinderReceivedListener(connected);
         Shizuku.addBinderDeadListener(disconnected);
         Shizuku.addRequestPermissionResultListener(permission);
@@ -139,6 +173,11 @@ public abstract class PackageActivity extends ComponentActivity {
     }
 
     @Override protected void onDestroy() {
+        if (iadbArgs != null) {
+            Iadb.removeBinderReceivedListener(iadbConnected);
+            Iadb.removeBinderDeadListener(iadbDead);
+            Iadb.removeRequestPermissionResultListener(iadbPermission);
+        }
         Shizuku.removeBinderReceivedListener(connected);
         Shizuku.removeBinderDeadListener(disconnected);
         Shizuku.removeRequestPermissionResultListener(permission);
@@ -150,13 +189,14 @@ public abstract class PackageActivity extends ComponentActivity {
 
     public record PackageCard(String id, String title, long bytes, long added, boolean active) {}
     public record ScreenState(boolean settings, boolean busy, String status, boolean error,
-                              boolean installed, boolean shizukuRunning, boolean shizukuAllowed, List<PackageCard> packages) {
-        public boolean showAccess(boolean hidden) { return !shizukuAllowed || !hidden; }
+                              boolean iadb, boolean installed, boolean running, boolean allowed, List<PackageCard> packages) {
+        public boolean showAccess(boolean hidden) { return !allowed || !hidden; }
 
+        public String backend() { return iadb ? "iAdb" : "Shizuku"; }
         public String accessAction() {
-            if (!installed) return "Unduh Shizuku";
-            if (!shizukuRunning) return "Buka Shizuku";
-            return shizukuAllowed ? "Tutup" : "Minta izin";
+            if (!installed) return "Unduh " + backend();
+            if (!running) return "Buka " + backend();
+            return allowed ? "Tutup" : "Minta izin";
         }
     }
 
@@ -178,9 +218,9 @@ public abstract class PackageActivity extends ComponentActivity {
             cachedNames = names;
             cachedCards = cards;
         }
-        boolean running = Shizuku.pingBinder();
-        boolean allowed = running && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
-        showState(new ScreenState(settings, busy, status, statusError, running || getPackageManager().getLaunchIntentForPackage(SHIZUKU) != null, running, allowed, cachedCards));
+        boolean running = running();
+        boolean allowed = running && allowed();
+        showState(new ScreenState(settings, busy, status, statusError, iadb, running || getPackageManager().getLaunchIntentForPackage(iadb ? IADB : SHIZUKU) != null, running, allowed, cachedCards));
     }
 
     protected void selectTab(boolean selected) {
@@ -191,25 +231,25 @@ public abstract class PackageActivity extends ComponentActivity {
 
     private static final String SHIZUKU = "moe.shizuku.privileged.api";
 
-    protected void downloadShizuku() {
+    protected void downloadAccess() {
         try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + SHIZUKU))
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + (iadb ? IADB : SHIZUKU)))
                     .setPackage("com.android.vending"));
         } catch (ActivityNotFoundException e) {
-            browse("https://play.google.com/store/apps/details?id=" + SHIZUKU);
+            browse("https://play.google.com/store/apps/details?id=" + (iadb ? IADB : SHIZUKU));
         }
     }
 
     protected abstract void accessFailed();
 
-    protected void openShizuku() {
+    protected void openAccess() {
         if (busy) return;
         try {
-            if (Shizuku.pingBinder()) {
-                Shizuku.requestPermission(GRANT);
+            if (running()) {
+                ask(GRANT);
             } else {
-                var open = getPackageManager().getLaunchIntentForPackage(SHIZUKU);
-                if (open == null) downloadShizuku();
+                var open = getPackageManager().getLaunchIntentForPackage(iadb ? IADB : SHIZUKU);
+                if (open == null) downloadAccess();
                 else startActivity(open);
             }
         } catch (RuntimeException e) {
@@ -380,7 +420,7 @@ public abstract class PackageActivity extends ComponentActivity {
 
     private void requestChange(List<String> ids, boolean undo, List<String> removing) {
         if (busy || ids.isEmpty()) return;
-        if (!Shizuku.pingBinder()) {
+        if (!running()) {
             render();
             accessFailed();
             return;
@@ -390,8 +430,8 @@ public abstract class PackageActivity extends ComponentActivity {
         pending = new ArrayList<>(ids);
         begin();
         try {
-            if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) bind();
-            else Shizuku.requestPermission(APPLY);
+            if (allowed()) bind();
+            else ask(APPLY);
         } catch (RuntimeException e) {
             finishInstall(message(e));
         }
@@ -406,7 +446,7 @@ public abstract class PackageActivity extends ComponentActivity {
                 accessFailed();
             }
         } else if (code == GRANT) {
-            feedback(result == PackageManager.PERMISSION_GRANTED ? "" : "Izin ditolak. Aktifkan Scripis di daftar aplikasi Shizuku.",
+            feedback(result == PackageManager.PERMISSION_GRANTED ? "" : "Izin ditolak. Aktifkan Scripis di " + backend() + ".",
                     result != PackageManager.PERMISSION_GRANTED);
         }
     }
@@ -415,7 +455,8 @@ public abstract class PackageActivity extends ComponentActivity {
         try {
             bound = true;
             main.postDelayed(bindTimeout, 15_000);
-            Shizuku.bindUserService(serviceArgs, connection);
+            if (iadb) Iadb.bindUserService(iadbArgs, connection);
+            else Shizuku.bindUserService(serviceArgs, connection);
         } catch (RuntimeException e) { finishInstall(message(e)); }
     }
 
@@ -423,7 +464,8 @@ public abstract class PackageActivity extends ComponentActivity {
         if (!bound) return;
         bound = false;
         try {
-            Shizuku.unbindUserService(serviceArgs, connection, true);
+            if (iadb) Iadb.unbindUserService(iadbArgs, connection, true);
+            else Shizuku.unbindUserService(serviceArgs, connection, true);
         } catch (RuntimeException ignored) {
             // Shizuku may have already stopped.
         }

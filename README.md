@@ -5,7 +5,7 @@
 <h1 align="center">Scripis</h1>
 
 <p align="center">
-  Scripis adalah aplikasi Android untuk mengelola dan memasang script ZIP Mobile Legends (MLBB) melalui Shizuku.
+  Scripis adalah aplikasi Android untuk mengelola dan memasang script ZIP Mobile Legends (MLBB) melalui Shizuku atau iAdb.
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
   · <a href="https://github.com/WynnDev-rill/Scripis/issues">Laporkan masalah</a>
 </p>
 
-Scripis membuat salinan privat dari ZIP dan melengkapi struktur folder secara lokal. Isi setiap file dipertahankan. Pencarian, filter ukuran, dan pengelompokan membantu mengelola koleksi. Shizuku diperlukan saat menerapkan script.
+Scripis membuat salinan privat dari ZIP dan melengkapi struktur folder secara lokal. Isi setiap file dipertahankan. Pencarian, filter ukuran, dan pengelompokan membantu mengelola koleksi. Penerapan dan pelepasan memerlukan Shizuku atau iAdb.
 
 <p align="center">
   <img src="docs/images/selection.png" width="31%" alt="Dua script terpilih dengan tindakan Terapkan dan Hapus">
@@ -33,9 +33,15 @@ Gunakan Android 8.0 atau lebih baru. Unduh APK melalui [GitHub Releases](https:/
 3. Buka **Pengaturan → Pemasangan → Panduan Shizuku**. Ikuti langkah sesuai versi Android, lalu ketuk **Minta izin** dan pilih **Izinkan**.
 4. Tutup Mobile Legends. Ketuk **⋮**, pilih **Terapkan Script**, lalu konfirmasi penggantian file yang memiliki jalur sama.
 
-Di tab **Script**, ketuk kartu merah untuk mengunduh Shizuku, membukanya, atau meminta izin. Kartu hijau dapat digeser ke samping untuk ditutup. Jika ada pembaruan, ketuk **+1 Pembaruan** untuk melihatnya saat kartu akses juga tampil.
+Di tab **Script**, ketuk kartu merah untuk mengunduh layanan yang dipilih, membukanya, atau meminta izin. Kartu hijau dapat digeser ke samping untuk ditutup. Jika ada pembaruan, ketuk **+1 Pembaruan** untuk melihatnya saat kartu akses juga tampil.
 
-Scripis memerlukan akses tulis Shizuku ke `Android/data/com.mobile.legends` milik pengguna Android saat ini. Jalankan Mobile Legends setidaknya sekali untuk membuat foldernya. Dukungan akses bergantung pada versi Android, cara Shizuku dijalankan, dan batasan perangkat. Aplikasi menampilkan hasil penerapan.
+Scripis memerlukan akses tulis layanan yang dipilih ke `Android/data/com.mobile.legends` milik pengguna Android saat ini. Jalankan Mobile Legends setidaknya sekali untuk membuat foldernya. Dukungan akses bergantung pada versi Android, cara layanan dijalankan, dan batasan perangkat. Aplikasi menampilkan hasil penerapan.
+
+## Pilihan akses Android 11+
+
+Shizuku tetap menjadi pilihan awal. Untuk memakai iAdb (`com.iadb.helper`), ketuk **Pengaturan → Pemasangan → Akses iAdb**. Aktifkan Debugging nirkabel, lakukan **Pairing** di iAdb, lalu aktifkan **Start iAdb**. Kembali ke Scripis dan ketuk kartu akses untuk memberi izin. Panduan mengikuti layanan yang dipilih.
+
+Pilihan disimpan untuk menerapkan dan melepas script. Ketuk **Akses Shizuku** untuk kembali. Scripis tidak otomatis mengulang penyalinan melalui layanan lain jika operasi gagal. Kedua layanan dapat terkena pembatasan penyimpanan yang sama. Pada Android 8–10 hanya Shizuku yang tersedia.
 
 ## Pilih beberapa script
 
@@ -49,7 +55,7 @@ Tekan lama kartu pertama, lalu ketuk kartu lain. Tanda centang menunjukkan scrip
 
 Mulai 1.5.6, penerapan menimpa file tanpa membuat cadangan permanen baru. Scripis menyimpan jalur, urutan penerapan, dan hash SHA-256. Proses tetap memerlukan ruang sementara untuk membatalkan perubahan jika operasi gagal.
 
-Tutup game dan aktifkan Shizuku. Ketuk **⋮ → Lepas Script**, tekan lama untuk memilih beberapa script, atau buka **Pengelola penyimpanan → Lepas semua script**. ZIP tetap ada di koleksi.
+Tutup game dan aktifkan Shizuku atau iAdb. Ketuk **⋮ → Lepas Script**, tekan lama untuk memilih beberapa script, atau buka **Pengelola penyimpanan → Lepas semua script**. ZIP tetap ada di koleksi.
 
 - Jika beberapa script memakai jalur yang sama, Scripis mempertahankan versi aktif terakhir atau membacanya kembali dari ZIP koleksi. Jika file yang akan diubah sudah berbeda, operasi dihentikan.
 - Setelah script terakhir dilepas, Scripis menghapus file tercatat atau mengembalikan file asli jika masih ada cadangan 1.5.5. Folder kosong dapat tertinggal. Berkas lain tidak dihapus.
@@ -92,7 +98,7 @@ Paket aset dengan salah satu folder `Art`, `UI`, atau `Audio` bisa langsung diim
 
 File yang sudah berada langsung di dalam `assets/` tetap berada di folder aset, sehingga Scripis tidak menebak kategorinya. Saat mengimpor paket aset, Scripis melewati folder dan file tanpa tujuan yang dikenali (misalnya `Bonus/info.txt`). Berkas tersebut tetap di ZIP asli dan tidak masuk cadangan. Folder tambahan dengan jalur tujuan yang jelas di bawah `files/`, `dragon2017/`, atau `assets/` tetap disertakan. Semua jalur yang dipetakan harus berasal dari satu folder pembungkus. Arsip kosong, struktur ambigu, entri yang bertabrakan, dan jalur keluar folder ditolak. Batas isi 512 MiB dan maksimal 20.000 entri. Salinan dan nama di Scripis terpisah dari ZIP asli.
 
-Penerapan memvalidasi paket lagi, menyiapkan file dan memeriksa konflik terlebih dahulu. Penerapan mencoba memulihkan file sebelumnya jika penyalinan gagal. Hindari menghentikan Shizuku atau perangkat selama penyalinan.
+Penerapan memvalidasi paket lagi, menyiapkan file dan memeriksa konflik terlebih dahulu. Penerapan mencoba memulihkan file sebelumnya jika penyalinan gagal. Hindari menghentikan layanan akses atau perangkat selama penyalinan.
 
 ## Build dan tes
 
@@ -102,7 +108,7 @@ Pasang JDK 17 atau lebih baru, Android SDK Platform 35, Build Tools 35.0.0, dan 
 ./gradlew :app:assembleRelease :app:lintRelease :app:testReleaseUnitTest
 ```
 
-Untuk uji perangkat, impor paket sintetis dengan jalur `files/ScripisSmoke/check.txt`, periksa status paket dan menu, lalu uji penyalinan dengan Shizuku. Gunakan perangkat uji agar hasil tidak bercampur dengan data game harian.
+Untuk uji perangkat, impor paket sintetis dengan jalur `files/ScripisSmoke/check.txt`, periksa status paket dan menu, lalu uji penyalinan bergantian dengan Shizuku dan iAdb. Gunakan perangkat uji agar hasil tidak bercampur dengan data game harian.
 
 ## Verifikasi unduhan
 
@@ -142,10 +148,11 @@ Scripis menggunakan [lisensi khusus Source Available](LICENSE). Anda boleh mempe
 
 ## Kontribusi
 
-Sertakan versi Scripis, Android, dan Shizuku, langkah reproduksi, serta hasil yang diharapkan dalam laporan masalah. Untuk masalah ZIP, sertakan contoh struktur folder dengan nama file sintetis. Mintalah izin tertulis sebelum mengubah kode. Setelah memperoleh izin, jalankan build, lint, dan tes sebelum membuka pull request.
+Sertakan versi Scripis, Android, dan layanan akses, langkah reproduksi, serta hasil yang diharapkan dalam laporan masalah. Untuk masalah ZIP, sertakan contoh struktur folder dengan nama file sintetis. Mintalah izin tertulis sebelum mengubah kode. Setelah memperoleh izin, jalankan build, lint, dan tes sebelum membuka pull request.
 
 ## Komponen dan aset
 
 - Kotlin, Jetpack Compose dan Material 3 untuk antarmuka, Android Storage Access Framework untuk pemilih ZIP, serta Java untuk pemrosesan arsip dan integrasi layanan.
+- [iAdb API](https://github.com/FileContainer/iAdb-api/tree/10e7456a012dbba02f67f429643542d7d3c8c620/release) dari FileContainer. Empat AAR di `app/libs/iadb` berlisensi MIT.
 - [Shizuku API](https://github.com/RikkaApps/Shizuku-API) 13.1.5. Lisensi MIT.
 - Ikon Scripis dan palet asli. Skill [Ponytail](https://github.com/DietrichGebert/Ponytail) dan [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) ada di `.agents/skills`.

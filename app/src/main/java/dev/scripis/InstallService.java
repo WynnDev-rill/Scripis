@@ -26,7 +26,7 @@ public final class InstallService extends IPackageInstaller.Stub {
             Path root = storage.resolve("Android/data/" + Archive.GAME);
             if (!Files.isDirectory(root) || !root.toRealPath().equals(storage.toRealPath()
                     .resolve("Android/data/" + Archive.GAME))) {
-                throw new IOException("Folder Mobile Legends tidak tersedia untuk Shizuku.");
+                throw new IOException("Folder Mobile Legends tidak tersedia untuk layanan yang dipilih.");
             }
             install(input, root, before, after, id, restore, owner -> {
                 try {
@@ -158,6 +158,8 @@ public final class InstallService extends IPackageInstaller.Stub {
             // A failed cleanup must not turn a committed installation into a failed one.
         }
     }
+
+    @Override public void destroyIadb() { destroy(); }
 
     @Override public void destroy() {
         int caller = Binder.getCallingUid();
