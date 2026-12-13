@@ -79,17 +79,17 @@ final class History {
                         else kept.add(layer);
                     }
                     if (kept.isEmpty() || restore && !found) throw new IOException("Riwayat tidak lengkap.");
-                    if (!restore || ownsTop) {
+                    // Apply explicitly replaces the selected paths. Detach must never
+                    // delete or replace a resource updated outside Scripis.
+                    if (restore && ownsTop) {
                         if (!matches(old, top, target)) throw new IOException("File berubah di luar Scripis: " + path);
-                        if (restore) {
-                            ZipEntry previous = kept.get(kept.size() - 1);
-                            if (previous.getName().startsWith(REF)) {
-                                needed.computeIfAbsent(owner(previous), k -> new HashMap<>()).put(path, previous);
-                            } else if (!owner(previous).equals(EMPTY)) {
-                                Path file = fresh.resolve(path);
-                                Files.createDirectories(file.getParent());
-                                try (var output = Files.newOutputStream(file)) { Archive.write(old, previous, output); }
-                            }
+                        ZipEntry previous = kept.get(kept.size() - 1);
+                        if (previous.getName().startsWith(REF)) {
+                            needed.computeIfAbsent(owner(previous), k -> new HashMap<>()).put(path, previous);
+                        } else if (!owner(previous).equals(EMPTY)) {
+                            Path file = fresh.resolve(path);
+                            Files.createDirectories(file.getParent());
+                            try (var output = Files.newOutputStream(file)) { Archive.write(old, previous, output); }
                         }
                     }
                     if (!restore || kept.size() > 1) copy(old, kept, out);

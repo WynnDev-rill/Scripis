@@ -497,7 +497,7 @@ class MainActivity : PackageActivity() {
                                         Entry(Icons.Default.Refresh, "Pindahkan koleksi", "Ekspor ZIP di Pengelola penyimpanan, lalu pulihkan ZIP utuh di perangkat lain.")
                                     } }
                                     item { Section("Proyek", Icons.Default.Star) {
-                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.5.8 menambahkan pilihan akses iAdb untuk Android 11 ke atas.")
+                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.5.9 memperbaiki penerapan ulang setelah file game berubah atau hilang.")
                                         Entry(Icons.Default.AccountCircle, "Kredit", "WynnDev-rill · Kotlin · Jetpack Compose · Material 3")
                                         Entry(Icons.Default.Lock, "iAdb API", "FileContainer · Lisensi MIT") { browse("https://github.com/FileContainer/iAdb-api") }
                                         Entry(Icons.Default.Lock, "Shizuku API", "RikkaApps · Lisensi MIT") { browse("https://github.com/RikkaApps/Shizuku-API") }
@@ -557,7 +557,7 @@ class MainActivity : PackageActivity() {
             val detail = if (detach) REMOVE_ACTIVE
                 else if (deleting) "Hanya salinan dalam koleksi Scripis yang akan dihapus."
                 else if (action.startsWith("Lepas")) "Tutup Mobile Legends. File yang tidak dipakai script lain akan dihapus jika tidak ada cadangan lama. Game mungkin perlu mengunduh ulang resource."
-                else "Tutup Mobile Legends. File asli akan ditimpa tanpa cadangan baru. Jika jalur sama, script terakhir yang berlaku."
+                else "$APPLY_WARNING Jika jalur sama, script terakhir yang berlaku."
             Confirm("$action ${ids.size} script?", "$detail\n\n$preview$suffix", if (detach) "Lepas dan hapus" else action,
                 { batchAction = null }, deleting) {
                 clearSelection()
@@ -608,7 +608,7 @@ class MainActivity : PackageActivity() {
             val close = { dialog = null }
             when (action) {
                 "Terapkan Script" -> Confirm("Terapkan Script?",
-                    "Tutup Mobile Legends. File asli akan ditimpa tanpa cadangan baru. Setelah script dilepas, resource mungkin perlu diunduh ulang.",
+                    "$APPLY_WARNING Setelah script dilepas, resource mungkin perlu diunduh ulang.",
                     "Terapkan", close) { requestApply(listOf(card.id())) }
                 "Lepas Script" -> Confirm("Lepas script?",
                     "Tutup Mobile Legends. File “${card.title()}” yang tidak dipakai script lain akan dihapus jika tidak ada cadangan lama. Periksa resource game setelahnya.",
@@ -710,6 +710,7 @@ private fun FilterGlyph() {
     }
 }
 
+private const val APPLY_WARNING = "Tutup Mobile Legends. File tujuan akan ditimpa tanpa cadangan baru, termasuk yang berubah di luar Scripis."
 private const val REMOVE_ACTIVE = "Tutup Mobile Legends dan aktifkan layanan akses. Script aktif akan dilepas sebelum pilihan dihapus dari koleksi. ZIP asli tetap ada. Game mungkin perlu mengunduh ulang resource."
 
 private enum class Page(val title: String) {
