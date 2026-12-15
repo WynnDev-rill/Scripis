@@ -28,7 +28,7 @@ Scripis membuat salinan privat dari ZIP dan melengkapi struktur folder secara lo
 
 Gunakan Android 8.0 atau lebih baru. Unduh APK melalui [GitHub Releases](https://github.com/WynnDev-rill/Scripis/releases/latest), lalu buka berkas di perangkat. Untuk memperbarui, pasang APK di atas versi lama. Ikuti [panduan resmi Shizuku](https://shizuku.rikka.app/guide/setup/) untuk mengaktifkan layanan.
 
-Untuk mencari paket, buka **Pengaturan → Unduhan → Unduh script MLBB**. Pilih skin atau recall di [Scripis Web](https://scripis-web.vercel.app/) dan simpan ZIP di perangkat. Kembali ke Scripis untuk mengimpornya.
+Untuk mencari paket, buka **Pengaturan → Unduhan → Unduh script MLBB**. Pilih skin atau recall di [Scripis Web](https://scripis.pages.dev/) dan simpan ZIP di perangkat. Kembali ke Scripis untuk mengimpornya.
 
 1. Buka **Script → Pilih ZIP** dan pilih paket yang sudah ada di perangkat.
 2. Tunggu status **Siap pakai**. ZIP asli hanya dibaca dan byte file di dalamnya dipertahankan.

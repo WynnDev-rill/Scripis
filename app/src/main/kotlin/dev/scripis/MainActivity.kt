@@ -370,7 +370,7 @@ class MainActivity : PackageActivity() {
                                             when (group.title) {
                                                 "Unduhan" -> Entry(downloadIcon, "Unduh script MLBB",
                                                     "Buka katalog skin dan recall di Scripis Web") {
-                                                    browse("https://scripis-web.vercel.app/")
+                                                    browse("https://scripis.pages.dev/")
                                                 }
                                                 "Umum" -> Entry(Icons.Default.Settings, "Tampilan", "Tema, warna kartu, dan animasi") { go(Page.Look) }
                                                 "Pemasangan" -> {
@@ -512,7 +512,7 @@ class MainActivity : PackageActivity() {
                                         Entry(Icons.Default.Refresh, "Pindahkan koleksi", "Ekspor ZIP di Pengelola penyimpanan, lalu pulihkan ZIP utuh di perangkat lain.")
                                     } }
                                     item { Section("Proyek", Icons.Default.Star) {
-                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.6.3 menambahkan menu Unduhan di bagian atas Pengaturan untuk membuka Scripis Web.")
+                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.6.4 memperbarui tautan Unduh script MLBB ke alamat baru Scripis Web.")
                                         Entry(Icons.Default.AccountCircle, "Kredit", "WynnDev-rill · Kotlin · Jetpack Compose · Material 3")
                                         Entry(Icons.Default.Lock, "iAdb API", "FileContainer · Lisensi MIT") { browse("https://github.com/FileContainer/iAdb-api") }
                                         Entry(Icons.Default.Lock, "Shizuku API", "RikkaApps · Lisensi MIT") { browse("https://github.com/RikkaApps/Shizuku-API") }
