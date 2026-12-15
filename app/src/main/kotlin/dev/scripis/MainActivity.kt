@@ -505,7 +505,7 @@ class MainActivity : PackageActivity() {
                                         Entry(Icons.Default.Refresh, "Pindahkan koleksi", "Ekspor ZIP di Pengelola penyimpanan, lalu pulihkan ZIP utuh di perangkat lain.")
                                     } }
                                     item { Section("Proyek", Icons.Default.Star) {
-                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.6.1 menampilkan script yang belum dipasang di atas script aktif. Paket terbaru muncul lebih dulu.")
+                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.6.2 melewati file yang berubah atau hilang saat melepas script. Tidak perlu menerapkan ulang.")
                                         Entry(Icons.Default.AccountCircle, "Kredit", "WynnDev-rill · Kotlin · Jetpack Compose · Material 3")
                                         Entry(Icons.Default.Lock, "iAdb API", "FileContainer · Lisensi MIT") { browse("https://github.com/FileContainer/iAdb-api") }
                                         Entry(Icons.Default.Lock, "Shizuku API", "RikkaApps · Lisensi MIT") { browse("https://github.com/RikkaApps/Shizuku-API") }
@@ -539,7 +539,7 @@ class MainActivity : PackageActivity() {
                                 val (active, letter) = key
                                 if (rendered.add(active)) item("section-$active") {
                                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                        Box(Modifier.weight(1f)) { Heading(if (active) "Script" else "Belum dipasang") }
+                                        Box(Modifier.weight(1f)) { if (active) Heading("Script") else Heading("Belum dipasang", .8f) }
                                         val total = if (active) activeIds.size else cards.size - activeIds.size
                                         val count = counts.getValue(active)
                                         Text(if (count == total) "$count" else "$count dari $total", color = Muted)
@@ -586,7 +586,7 @@ class MainActivity : PackageActivity() {
             val detach = deleting && restorable.isNotEmpty()
             val detail = if (detach) REMOVE_ACTIVE
                 else if (deleting) "Hanya salinan dalam koleksi Scripis yang akan dihapus."
-                else if (action.startsWith("Lepas")) "Tutup Mobile Legends. File yang tidak dipakai script lain akan dihapus jika tidak ada cadangan lama. Game mungkin perlu mengunduh ulang resource."
+                else if (action.startsWith("Lepas")) "Tutup Mobile Legends. File yang sudah berubah atau hilang akan dilewati. Game mungkin perlu mengunduh ulang resource."
                 else "$APPLY_WARNING Jika jalur sama, script terakhir yang berlaku."
             Confirm("$action ${ids.size} script?", "$detail\n\n$preview$suffix", if (detach) "Lepas dan hapus" else action,
                 { batchAction = null }, deleting) {
@@ -641,7 +641,7 @@ class MainActivity : PackageActivity() {
                     "$APPLY_WARNING Setelah script dilepas, resource mungkin perlu diunduh ulang.",
                     "Terapkan", close) { requestApply(listOf(card.id())) }
                 "Lepas Script" -> Confirm("Lepas script?",
-                    "Tutup Mobile Legends. File “${card.title()}” yang tidak dipakai script lain akan dihapus jika tidak ada cadangan lama. Periksa resource game setelahnya.",
+                    "Tutup Mobile Legends. Lepas “${card.title()}”. File yang sudah berubah atau hilang akan dilewati. Periksa resource game setelahnya.",
                     "Lepas", close) { requestRestore(listOf(card.id())) }
                 "Hapus" -> if (card.active()) Confirm("Hapus “${card.title()}”?", REMOVE_ACTIVE,
                     "Lepas dan hapus", close, destructive = true) {
@@ -672,8 +672,9 @@ class MainActivity : PackageActivity() {
 }
 
 @Composable
-private fun Heading(text: String) {
-    Text(text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+private fun Heading(text: String, scale: Float = 1f) {
+    val style = MaterialTheme.typography.headlineMedium
+    Text(text, style = style, fontSize = style.fontSize * scale, lineHeight = style.lineHeight * scale, fontWeight = FontWeight.Bold)
 }
 
 private fun Modifier.gradientCard() = clip(CardShape).background(CardGradient).border(1.dp, Line, CardShape)

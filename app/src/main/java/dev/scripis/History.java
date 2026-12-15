@@ -79,10 +79,14 @@ final class History {
                         else kept.add(layer);
                     }
                     if (kept.isEmpty() || restore && !found) throw new IOException("Riwayat tidak lengkap.");
-                    // Apply explicitly replaces the selected paths. Detach must never
-                    // delete or replace a resource updated outside Scripis.
-                    if (restore && ownsTop) {
-                        if (!matches(old, top, target)) throw new IOException("File berubah di luar Scripis: " + path);
+                    if (!restore || kept.size() > 1) copy(old, kept, out);
+                    if (restore) {
+                        // Forget this owner even when the game replaced or removed its file.
+                        // Only undo bytes still owned by the selected script.
+                        if (!ownsTop || Files.notExists(target, LinkOption.NOFOLLOW_LINKS)) continue;
+                        if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS))
+                            throw new IOException("File tidak dapat diperiksa: " + path);
+                        if (!matches(old, top, target)) continue;
                         ZipEntry previous = kept.get(kept.size() - 1);
                         if (previous.getName().startsWith(REF)) {
                             needed.computeIfAbsent(owner(previous), k -> new HashMap<>()).put(path, previous);
@@ -92,8 +96,6 @@ final class History {
                             try (var output = Files.newOutputStream(file)) { Archive.write(old, previous, output); }
                         }
                     }
-                    if (!restore || kept.size() > 1) copy(old, kept, out);
-                    if (restore && !ownsTop) continue;
                 }
                 if (!restore) {
                     out.putNextEntry(new ZipEntry(REF + id + "/" + path));

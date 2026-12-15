@@ -67,7 +67,7 @@ Mulai 1.5.6, penerapan menimpa file tanpa membuat cadangan permanen baru. Scripi
 
 Tutup game dan aktifkan Shizuku atau iAdb. Ketuk **⋮ → Lepas Script**, tekan lama untuk memilih beberapa script, atau buka **Pengelola penyimpanan → Lepas semua script**. ZIP tetap ada di koleksi.
 
-- Jika beberapa script memakai jalur yang sama, Scripis mempertahankan versi aktif terakhir atau membacanya kembali dari ZIP koleksi. Saat melepas script, Scripis berhenti jika file yang akan dihapus atau diganti telah berubah di luar Scripis. Saat menerapkan atau menerapkan ulang, konfirmasi mengizinkan Scripis menimpa file tujuan yang berubah dan membuat kembali file yang hilang tanpa cadangan permanen baru.
+- Jika beberapa script memakai jalur yang sama, Scripis mempertahankan versi aktif terakhir atau membacanya kembali dari ZIP koleksi. Saat melepas script, Scripis melewati file yang sudah berubah atau hilang dan melanjutkan pelepasan file lain. Status script diperbarui tanpa perlu menerapkan ulang. Saat menerapkan atau menerapkan ulang, konfirmasi mengizinkan Scripis menimpa file tujuan yang berubah dan membuat kembali file yang hilang tanpa cadangan permanen baru.
 - Setelah script terakhir dilepas, Scripis menghapus file tercatat atau mengembalikan file asli jika masih ada cadangan 1.5.5. Folder kosong dapat tertinggal. Berkas lain tidak dihapus.
 - **Periksa resource di Mobile Legends setelah melepas script.** Pengunduhan ulang mungkin diperlukan dan tidak dijamin otomatis. File asli yang tidak tersedia dari game atau cadangan lama tidak dapat dikembalikan oleh Scripis.
 - Riwayat lokal tidak masuk ZIP ekspor. Lepas script sebelum menghapus data atau mencopot aplikasi. Versi 1.5.5 tidak membaca format riwayat baru.

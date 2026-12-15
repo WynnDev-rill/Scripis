@@ -146,13 +146,34 @@ public class HistoryTest {
         assertEquals(a, new String(Files.readAllBytes(shared)));
     }
 
-    @Test public void externalChangesStopRestore() throws Exception {
+    @Test public void detachKeepsExternalChangesAndRemovesMatchingFiles() throws Exception {
         change(a, false, true);
         Files.write(shared, "changed".getBytes());
-        assertThrows(IOException.class, () -> change(a, true, true));
+        change(a, true, true);
         assertEquals("changed", new String(Files.readAllBytes(shared)));
-        assertTrue(Files.exists(shared.resolveSibling(a)));
+        assertFalse(Files.exists(shared.resolveSibling(a)));
+        assertTrue(History.active(history).isEmpty());
+    }
+
+    @Test public void detachAfterGameRemovedFilesClearsStatus() throws Exception {
+        change(a, false, true);
+        Files.delete(shared);
+        Files.delete(shared.resolveSibling(a));
+        change(a, true, true);
+        assertFalse(Files.exists(shared));
+        assertTrue(History.active(history).isEmpty());
+    }
+
+    @Test public void externalChangeSurvivesBothOverlappingDetaches() throws Exception {
+        change(a, false, true);
+        change(b, false, true);
+        Files.write(shared, "new game resource".getBytes());
+        change(b, true, true);
         assertEquals(Set.of(a), History.active(history));
+        assertEquals("new game resource", new String(Files.readAllBytes(shared)));
+        change(a, true, true);
+        assertTrue(History.active(history).isEmpty());
+        assertEquals("new game resource", new String(Files.readAllBytes(shared)));
     }
 
     @Test public void failedPublishRollsBackBothDirections() throws Exception {
