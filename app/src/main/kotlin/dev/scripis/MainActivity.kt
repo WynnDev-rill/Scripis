@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -189,6 +190,7 @@ class MainActivity : PackageActivity() {
         var grouped by rememberSaveable { mutableStateOf(false) }
         val listState = rememberLazyListState()
         val settingsState = rememberLazyListState()
+        val downloadIcon = ImageVector.vectorResource(R.drawable.ic_download)
         val cards = state.packages()
         var previousCount by remember { mutableIntStateOf(cards.size) }
         LaunchedEffect(cards.size) {
@@ -355,6 +357,7 @@ class MainActivity : PackageActivity() {
                             when (destination) {
                                 Page.Settings -> {
                                     val groups = listOf(
+                                        Group("Unduhan", "Unduh script MLBB Mobile Legends skin recall Scripis Web katalog", downloadIcon),
                                         Group("Umum", "Tampilan warna gerakan latar tema daftar ringkas garis tepi hitam ukuran kartu", Icons.Default.Settings),
                                         Group("Pemasangan", "Akses izin Shizuku iAdb panduan unduh debugging", Icons.Default.Lock),
                                         Group("Pembaruan", "Periksa pembaruan otomatis versi GitHub rilis", Icons.Default.Refresh),
@@ -365,6 +368,10 @@ class MainActivity : PackageActivity() {
                                     items(groups, key = { it.title }) { group ->
                                         Section(group.title, group.icon) {
                                             when (group.title) {
+                                                "Unduhan" -> Entry(downloadIcon, "Unduh script MLBB",
+                                                    "Buka katalog skin dan recall di Scripis Web") {
+                                                    browse("https://scripis-web.vercel.app/")
+                                                }
                                                 "Umum" -> Entry(Icons.Default.Settings, "Tampilan", "Tema, warna kartu, dan animasi") { go(Page.Look) }
                                                 "Pemasangan" -> {
                                                     Entry(Icons.Default.Lock, "Akses Shizuku",
@@ -505,7 +512,7 @@ class MainActivity : PackageActivity() {
                                         Entry(Icons.Default.Refresh, "Pindahkan koleksi", "Ekspor ZIP di Pengelola penyimpanan, lalu pulihkan ZIP utuh di perangkat lain.")
                                     } }
                                     item { Section("Proyek", Icons.Default.Star) {
-                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.6.2 melewati file yang berubah atau hilang saat melepas script. Tidak perlu menerapkan ulang.")
+                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.6.3 menambahkan menu Unduhan di bagian atas Pengaturan untuk membuka Scripis Web.")
                                         Entry(Icons.Default.AccountCircle, "Kredit", "WynnDev-rill · Kotlin · Jetpack Compose · Material 3")
                                         Entry(Icons.Default.Lock, "iAdb API", "FileContainer · Lisensi MIT") { browse("https://github.com/FileContainer/iAdb-api") }
                                         Entry(Icons.Default.Lock, "Shizuku API", "RikkaApps · Lisensi MIT") { browse("https://github.com/RikkaApps/Shizuku-API") }
