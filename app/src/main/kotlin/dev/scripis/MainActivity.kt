@@ -1,6 +1,8 @@
 package dev.scripis
 
 import android.os.Bundle
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -40,6 +42,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
@@ -492,12 +495,13 @@ class MainActivity : PackageActivity() {
                                 Page.Help -> {
                                     item { Section("Panduan", Icons.Default.Info) {
                                         Entry(Icons.Default.Add, "Impor script", "Ketuk + di tab Script dan pilih ZIP. Scripis merapikan salinan paket.")
+                                        Entry(Icons.Default.Info, "Geser cepat", "Tutup game. Geser kanan untuk menerapkan atau kiri untuk melepas. Angkat jari setelah tanda centang muncul. Tindakan langsung berjalan tanpa konfirmasi. Geser kartu terpilih untuk menjalankan pilihan sekaligus.")
                                         Entry(Icons.Default.PlayArrow, "Terapkan script", "Tutup game, jalankan ${state.backend()}, lalu ketuk ⋮ pada script dan pilih Terapkan Script.")
                                         Entry(Icons.Default.Refresh, "Lepas Script", "Tutup game dan aktifkan layanan akses. Ketuk ⋮ pada script aktif, lalu pilih Lepas Script. ZIP tetap di koleksi. Buka Mobile Legends dan periksa resource yang perlu diunduh ulang.")
                                         Entry(Icons.Default.Refresh, "Pindahkan koleksi", "Ekspor ZIP di Pengelola penyimpanan, lalu pulihkan ZIP utuh di perangkat lain.")
                                     } }
                                     item { Section("Proyek", Icons.Default.Star) {
-                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.5.9 memperbaiki penerapan ulang setelah file game berubah atau hilang.")
+                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.6.0 menambahkan gestur geser untuk menerapkan dan melepas script.")
                                         Entry(Icons.Default.AccountCircle, "Kredit", "WynnDev-rill · Kotlin · Jetpack Compose · Material 3")
                                         Entry(Icons.Default.Lock, "iAdb API", "FileContainer · Lisensi MIT") { browse("https://github.com/FileContainer/iAdb-api") }
                                         Entry(Icons.Default.Lock, "Shizuku API", "RikkaApps · Lisensi MIT") { browse("https://github.com/RikkaApps/Shizuku-API") }
@@ -535,10 +539,26 @@ class MainActivity : PackageActivity() {
                                     Text(letter, color = Mint, fontWeight = FontWeight.Bold)
                                 }
                                 items(group, key = { it.id() }) { card ->
-                                    PackageRow(card, !state.busy(), compact, Modifier.animateItem(), colorful, borders,
-                                        selecting = selecting, checked = card.id() in selectedIds,
-                                        longPress = { toggle(card.id()) }) {
-                                        if (selecting) toggle(card.id()) else menu = card
+                                    val checked = card.id() in selectedIds
+                                    SwipeScript(
+                                        modifier = Modifier.animateItem(),
+                                        enabled = !state.busy() && (!selecting || checked),
+                                        applyCount = if (selecting) selection.size else 1,
+                                        detachCount = if (selecting) restorable.size else if (card.active()) 1 else 0,
+                                        run = { action ->
+                                            val ids = when {
+                                                !selecting -> listOf(card.id())
+                                                action == SwipeAction.Detach -> restorable
+                                                else -> selection.toList()
+                                            }
+                                            if (selecting) clearSelection()
+                                            if (action == SwipeAction.Detach) requestRestore(ids) else requestApply(ids)
+                                        }
+                                    ) { slide ->
+                                        PackageRow(card, !state.busy(), compact, slide, colorful, borders,
+                                            selecting = selecting, checked = checked, longPress = { toggle(card.id()) }) {
+                                            if (selecting) toggle(card.id()) else menu = card
+                                        }
                                     }
                                 }
                             }
@@ -986,5 +1006,64 @@ private fun Notice(title: String, detail: String, icon: ImageVector, background:
             if (swipe.currentValue != SwipeToDismissBoxValue.Settled) dismiss()
         }
         SwipeToDismissBox(state = swipe, backgroundContent = {}) { card() }
+    }
+}
+
+internal enum class SwipeAction { Apply, Detach }
+
+internal fun swipeAction(distance: Float, threshold: Float, detachCount: Int): SwipeAction? = when {
+    threshold <= 0f -> null
+    distance >= threshold -> SwipeAction.Apply
+    distance <= -threshold && detachCount > 0 -> SwipeAction.Detach
+    else -> null
+}
+
+@Composable
+private fun SwipeScript(
+    modifier: Modifier, enabled: Boolean, applyCount: Int, detachCount: Int,
+    run: (SwipeAction) -> Unit, content: @Composable (Modifier) -> Unit
+) {
+    val perform by rememberUpdatedState(run)
+    var drag by remember { mutableFloatStateOf(0f) }
+    var threshold by remember { mutableFloatStateOf(0f) }
+    val offset by animateFloatAsState(drag,
+        animationSpec = if (drag == 0f) tween(175) else snap(), label = "Geser script")
+    val gestures = if (!enabled) Modifier else Modifier.pointerInput(applyCount, detachCount) {
+        try {
+            detectHorizontalDragGestures(
+                onDragStart = { threshold = (size.width * .30f).coerceIn(76.dp.toPx(), 112.dp.toPx()) },
+                onDragEnd = {
+                    val action = swipeAction(drag, threshold, detachCount)
+                    drag = 0f
+                    if (action != null) perform(action)
+                },
+                onDragCancel = { drag = 0f }
+            ) { change, delta ->
+                change.consume()
+                val limit = threshold * 1.35f
+                drag = (drag + delta).coerceIn(if (detachCount > 0) -limit else 0f, limit)
+            }
+        } finally {
+            drag = 0f
+        }
+    }
+    Box(modifier.fillMaxWidth().clip(CardShape).then(gestures)) {
+        if (offset != 0f) {
+            val apply = offset > 0f
+            val ready = swipeAction(offset, threshold, detachCount) != null
+            val count = if (apply) applyCount else detachCount
+            val label = if (apply) "Terapkan" else "Lepas"
+            val color = if (apply) Color(0xff12643d) else Color(0xff98262e)
+            Box(Modifier.matchParentSize().background(if (ready) color else color.copy(alpha = .72f)),
+                contentAlignment = if (apply) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight) {
+                Column(Modifier.width(86.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(if (ready) Icons.Default.Check else if (apply) Icons.Default.PlayArrow else Icons.Default.Refresh,
+                        null, Modifier.size(21.dp), tint = Color.White)
+                    Text(if (applyCount > 1) "$label $count" else label, color = Color.White,
+                        style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                }
+            }
+        }
+        content(Modifier.absoluteOffset { IntOffset(offset.roundToInt(), 0) })
     }
 }

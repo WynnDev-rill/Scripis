@@ -43,9 +43,15 @@ Shizuku tetap menjadi pilihan awal. Untuk memakai iAdb (`com.iadb.helper`), ketu
 
 Pilihan disimpan untuk menerapkan dan melepas script. Ketuk **Akses Shizuku** untuk kembali. Scripis tidak otomatis mengulang penyalinan melalui layanan lain jika operasi gagal. Kedua layanan dapat terkena pembatasan penyimpanan yang sama. Pada Android 8–10 hanya Shizuku yang tersedia.
 
+## Geser cepat
+
+Tutup Mobile Legends sebelum menggeser kartu di tab **Script**. Geser ke kanan (hijau) untuk menerapkan atau menerapkan ulang. Geser ke kiri (merah) untuk melepas script aktif. Angkat jari setelah muncul tanda centang untuk menjalankan tindakan langsung tanpa konfirmasi Scripis. Untuk membatalkan, geser kembali sampai centang hilang sebelum mengangkat jari.
+
+**Penerapan dapat menimpa file yang berubah tanpa cadangan permanen baru.** Izin layanan tetap diperlukan. Gunakan menu **⋮** jika ingin membaca konfirmasi terlebih dahulu.
+
 ## Pilih beberapa script
 
-Tekan lama kartu pertama, lalu ketuk kartu lain. Tanda centang menunjukkan script yang dipilih. Gunakan ikon daftar untuk meninjau pilihan, tanda centang di panel bawah untuk memilih seluruh hasil pencarian atau filter, dan **×** untuk keluar.
+Tekan lama kartu pertama, lalu ketuk kartu lain. Tanda centang menunjukkan script yang dipilih. Geser salah satu kartu terpilih untuk menerapkan semua pilihan ke kanan atau melepas hanya pilihan aktif ke kiri. Angka di balik kartu menunjukkan jumlah script yang akan diproses. Gunakan ikon daftar untuk meninjau pilihan, tanda centang di panel bawah untuk memilih seluruh hasil pencarian atau filter, dan **×** untuk keluar.
 
 - **Terapkan** memproses script satu per satu sesuai urutan pilihan. Pilih semua menambahkan sisa script sesuai urutan tampilan. Jika dua file memiliki jalur sama, file dari script terakhir akan digunakan.
 - Jika satu script gagal, pemrosesan berhenti. Script yang selesai sebelumnya tetap terpasang. Periksa jumlah yang berhasil sebelum mencoba kembali.
