@@ -17,6 +17,7 @@ Scripis is a native Android ZIP library for Mobile Legends. The UI uses Kotlin, 
 - Pass package and history data only via file descriptors to the selected Shizuku or iAdb user service. Gate iAdb and its provider on API 30+. Keep the destination fixed and derived from the calling Android user. Retain preflight validation, scoped writes, and rollback behavior.
 - Keep application ID `dev.scripis` and the release signing certificate stable. Increment versionCode for every published APK, and match versionName to the GitHub Release tag.
 - Increment the patch version for each release. After patch 9 increment the minor version and reset patch to 0 (1.5.9 → 1.6.0).
+- Keep signed APKs and checksums from v1.6.4 onward in GitHub Releases and on the downloads branch. Append new versions without restoring older binaries.
 - Keep sample scripts, private keys, and passwords outside Git. Publish releases and push branches only when authorized.
 
 ## Vendored skills

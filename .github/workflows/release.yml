@@ -24,6 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          printf "%s\n" v1.6.4 "$TAG" | sort -V -C || { echo "Versi minimum APK adalah v1.6.4"; exit 1; }
           apk="Scripis-$TAG.apk"
           url="https://raw.githubusercontent.com/$GH_REPO/downloads"
           curl --fail --location --retry 3 "$url/$apk" -o "$apk"
