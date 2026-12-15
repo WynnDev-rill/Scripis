@@ -184,12 +184,22 @@ class MainActivity : PackageActivity() {
         var query by rememberSaveable { mutableStateOf("") }
         var searching by rememberSaveable { mutableStateOf(false) }
         var filters by remember { mutableStateOf(false) }
-        var sort by rememberSaveable { mutableIntStateOf(0) }
+        var sort by rememberSaveable { mutableIntStateOf(2) }
         var range by rememberSaveable { mutableIntStateOf(0) }
         var grouped by rememberSaveable { mutableStateOf(false) }
         val listState = rememberLazyListState()
         val settingsState = rememberLazyListState()
         val cards = state.packages()
+        var previousCount by remember { mutableIntStateOf(cards.size) }
+        LaunchedEffect(cards.size) {
+            if (cards.size > previousCount) {
+                query = ""
+                range = 0
+                sort = 2
+                listState.scrollToItem(0)
+            }
+            previousCount = cards.size
+        }
         val usage = remember(cards) { cards.sumOf { it.bytes() } }
         val rememberedLargest = remember(cards) { cards.sortedByDescending { it.bytes() }.take(5) }
         val visible = remember(cards, query, sort, range, grouped) {
@@ -200,13 +210,7 @@ class MainActivity : PackageActivity() {
                     else -> true
                 }
             }
-            val ordered = when (sort) {
-                1 -> filtered.reversed()
-                2 -> filtered.sortedByDescending { it.added() }
-                3 -> filtered.sortedByDescending { it.bytes() }
-                else -> filtered
-            }
-            ordered.groupBy { if (grouped) it.title().take(1).uppercase() else "" }
+            scriptGroups(filtered, sort, grouped)
         }
         val candidates = remember(visible) { visible.values.flatten().map { it.id() } }
         var selection by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
@@ -501,7 +505,7 @@ class MainActivity : PackageActivity() {
                                         Entry(Icons.Default.Refresh, "Pindahkan koleksi", "Ekspor ZIP di Pengelola penyimpanan, lalu pulihkan ZIP utuh di perangkat lain.")
                                     } }
                                     item { Section("Proyek", Icons.Default.Star) {
-                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.6.0 menambahkan gestur geser untuk menerapkan dan melepas script.")
+                                        Entry(Icons.AutoMirrored.Filled.List, "Catatan perubahan", "Versi 1.6.1 menampilkan script yang belum dipasang di atas script aktif. Paket terbaru muncul lebih dulu.")
                                         Entry(Icons.Default.AccountCircle, "Kredit", "WynnDev-rill · Kotlin · Jetpack Compose · Material 3")
                                         Entry(Icons.Default.Lock, "iAdb API", "FileContainer · Lisensi MIT") { browse("https://github.com/FileContainer/iAdb-api") }
                                         Entry(Icons.Default.Lock, "Shizuku API", "RikkaApps · Lisensi MIT") { browse("https://github.com/RikkaApps/Shizuku-API") }
@@ -516,13 +520,7 @@ class MainActivity : PackageActivity() {
                                         { hideAccess = true }, { release = update }, { hiddenTag = update?.first.orEmpty() })
                                 }
                             }
-                            item {
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Heading("Script")
-                                    Spacer(Modifier.weight(1f))
-                                    Text("${displayed.values.sumOf { it.size }} dari ${cards.size}", color = Muted)
-                                }
-                            }
+                            if (visible.isEmpty()) item { Heading("Script") }
                             if (cards.isEmpty()) item {
                                 Column(Modifier.fillMaxWidth().gradientCard().padding(22.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -534,8 +532,20 @@ class MainActivity : PackageActivity() {
                                 Text("Script tidak ditemukan", color = Muted)
                                 TextButton({ query = ""; range = 0 }) { Text("Tampilkan semua") }
                             }
-                            displayed.forEach { (letter, group) ->
-                                if (letter.isNotEmpty()) item("group-$letter") {
+                            val counts = displayed.entries.groupBy { it.key.first }
+                                .mapValues { (_, groups) -> groups.sumOf { it.value.size } }
+                            val rendered = mutableSetOf<Boolean>()
+                            displayed.forEach { (key, group) ->
+                                val (active, letter) = key
+                                if (rendered.add(active)) item("section-$active") {
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.weight(1f)) { Heading(if (active) "Script" else "Belum dipasang") }
+                                        val total = if (active) activeIds.size else cards.size - activeIds.size
+                                        val count = counts.getValue(active)
+                                        Text(if (count == total) "$count" else "$count dari $total", color = Muted)
+                                    }
+                                }
+                                if (letter.isNotEmpty()) item("group-$active-$letter") {
                                     Text(letter, color = Mint, fontWeight = FontWeight.Bold)
                                 }
                                 items(group, key = { it.id() }) { card ->
@@ -589,7 +599,7 @@ class MainActivity : PackageActivity() {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Urutkan dan saring", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    IconButton({ sort = 0; range = 0; grouped = false }) { Icon(Icons.Default.Refresh, "Atur ulang") }
+                    IconButton({ sort = 2; range = 0; grouped = false }) { Icon(Icons.Default.Refresh, "Atur ulang") }
                     IconButton({ filters = false }) { Icon(Icons.Default.Close, "Tutup") }
                 }
                 ChoiceLine(Icons.AutoMirrored.Filled.List, "Urutkan", listOf("A–Z", "Z–A", "Terbaru", "Terbesar"), sort) { sort = it }
@@ -1066,4 +1076,16 @@ private fun SwipeScript(
         }
         content(Modifier.absoluteOffset { IntOffset(offset.roundToInt(), 0) })
     }
+}
+
+internal fun scriptGroups(cards: List<PackageActivity.PackageCard>, sort: Int = 2, grouped: Boolean = false):
+    Map<Pair<Boolean, String>, List<PackageActivity.PackageCard>> {
+    val ordered = when (sort) {
+        1 -> cards.reversed()
+        2 -> cards.sortedByDescending { it.added() }
+        3 -> cards.sortedByDescending { it.bytes() }
+        else -> cards
+    }
+    val (active, pending) = ordered.partition { it.active() }
+    return (pending + active).groupBy { it.active() to if (grouped) it.title().take(1).uppercase() else "" }
 }
