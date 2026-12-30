@@ -142,6 +142,55 @@ public class ArchiveTest {
         checkRoot("Art/hero/a", "Audio/sound/b", "UI/icon/c");
     }
 
+    @Test public void preservesOptionalAstcInPackAcrossSupportedLayouts() throws Exception {
+        String base = "files/dragon2017/assets/";
+        for (String prefix : new String[]{"", "Paket/", "Paket/assets/",
+                "Paket/File/Dragon2017/Assets/", "Android/data/com.mobile.legends/files/dragon2017/assets/"}) {
+            File input = archive(prefix + "AstcInPack/", prefix + "AstcInPack/Art/texture.bin",
+                    prefix + "Art/skin.bin", prefix + "Audio/sound.bin", prefix + "UI/icon.bin");
+            byte[] original = Files.readAllBytes(input.toPath());
+            File normalized = temp.newFile();
+            LockedZip.normalize(input, normalized, null);
+            assertArrayEquals(original, Files.readAllBytes(input.toPath()));
+            try (var zip = new ZipFile(normalized)) {
+                Archive.inspect(zip, true);
+                assertEquals(4, zip.stream().filter(e -> !e.isDirectory()).count());
+                assertArrayEquals(new byte[]{0, (byte) 255, 42},
+                        zip.getInputStream(zip.getEntry(base + "AstcInPack/Art/texture.bin")).readAllBytes());
+                var folders = zip.stream().map(ZipEntry::getName).filter(n -> n.matches(
+                        base + "(Art|AstcInPack|Audio|UI)/")).toList();
+                assertEquals(java.util.List.of(base + "Art/", base + "AstcInPack/",
+                        base + "Audio/", base + "UI/"), folders);
+            }
+            var target = temp.newFolder().toPath();
+            try (var stream = new FileInputStream(normalized)) { InstallService.install(stream, target); }
+            assertArrayEquals(new byte[]{0, (byte) 255, 42},
+                    Files.readAllBytes(target.resolve(base + "AstcInPack/Art/texture.bin")));
+        }
+    }
+
+    @Test public void keepsAstcInPackOptionalAndValidatesItsPaths() throws Exception {
+        String base = "files/dragon2017/assets/";
+        for (String[] paths : new String[][]{
+                {"Art/a"}, {"Art/a", "AstcInPack/"}, {"astcinpack/texture.bin"}}) {
+            File output = temp.newFile();
+            Archive.normalize(archive(paths), output);
+            try (var zip = new ZipFile(output)) {
+                if (paths.length == 1 && paths[0].equals("Art/a")) {
+                    assertNull(zip.getEntry(base + "AstcInPack/"));
+                } else {
+                    assertNotNull(zip.getEntry(base + "AstcInPack/"));
+                    if (paths[0].startsWith("astcinpack")) {
+                        assertNotNull(zip.getEntry(base + "AstcInPack/texture.bin"));
+                    }
+                }
+            }
+        }
+        rejects("Art/a", "AstcInPack/../escape");
+        rejects("AstcInPack/a", "Other/Art/b");
+        rejects("AstcInPack/a", "AstcInPack/a/b");
+    }
+
     @Test public void nestedGamePathCannotOverrideCategory() throws Exception {
         checkRoot("Art/com.mobile.legends/files/a", "Audio/b", "UI/c");
     }

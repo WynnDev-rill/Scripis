@@ -12,7 +12,7 @@ final class Archive {
     record Item(String path, ZipEntry entry) {}
     private static final String[] SCAFFOLD = {"files", "dragon2017", "assets"};
     private static final String ASSETS = "files/dragon2017/assets/";
-    private static final Set<String> CATEGORIES = Set.of("Art", "UI", "Audio");
+    private static final Set<String> CATEGORIES = Set.of("Art", "UI", "Audio", "AstcInPack");
 
     private record Location(String wrapper, String path) {}
 
@@ -75,7 +75,7 @@ final class Archive {
         }
         boolean allowExtras = !normalized && assetPackage;
         if (unmapped && !allowExtras) {
-            throw new IOException("Tujuan file ZIP tidak dikenali. Cari folder files, dragon2017, assets, Art, UI, atau Audio.");
+            throw new IOException("Tujuan file ZIP tidak dikenali. Cari folder files, dragon2017, assets, Art, UI, Audio, atau AstcInPack.");
         }
         if (entries.isEmpty()) throw new IOException("ZIP tidak memiliki file script.");
         for (String directory : directories) {
@@ -87,7 +87,9 @@ final class Archive {
             }
         }
         if (!normalized && assetPackage) {
-            for (String category : CATEGORIES) entries.putIfAbsent(ASSETS + category + "/", null);
+            for (String category : CATEGORIES) {
+                if (!category.equals("AstcInPack")) entries.putIfAbsent(ASSETS + category + "/", null);
+            }
         }
         Map<String, String> paths = new HashMap<>();
         for (String path : new ArrayList<>(entries.keySet())) {
