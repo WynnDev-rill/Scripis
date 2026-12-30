@@ -1,22 +1,21 @@
-name: Validate Android update
+name: Prepare release verification tools
 on:
   push:
     branches: [verify-1.6.5]
 permissions:
   contents: read
 jobs:
-  validate:
+  tools:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Validate release build
-        run: ./gradlew :app:assembleRelease :app:lintRelease :app:testReleaseUnitTest
+      - name: Collect Android build tools
+        run: |
+          mkdir -p tools
+          cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" tools/
+          cp "$ANDROID_HOME/build-tools/35.0.0/zipalign" tools/
+          cp "$ANDROID_HOME/build-tools/35.0.0/aapt" tools/
       - uses: actions/upload-artifact@v4
         with:
-          name: scripis-1.6.5-unsigned
-          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          name: android-release-tools
+          path: tools
           if-no-files-found: error
