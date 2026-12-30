@@ -1,22 +1,33 @@
-name: Prepare release verification tools
+name: Publish signed Scripis v1.6.5
 on:
   push:
     branches: [verify-1.6.5]
 permissions:
-  contents: read
+  contents: write
 jobs:
-  tools:
+  publish:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
-      - name: Collect Android build tools
+      - name: Fetch and verify signed Android release
+        shell: bash
         run: |
-          mkdir -p tools
-          cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" tools/
-          cp "$ANDROID_HOME/build-tools/35.0.0/zipalign" tools/
-          cp "$ANDROID_HOME/build-tools/35.0.0/aapt" tools/
-          cp "$ANDROID_HOME/build-tools/35.0.0/lib64/libc++.so" tools/
-      - uses: actions/upload-artifact@v4
-        with:
-          name: android-release-tools
-          path: tools
-          if-no-files-found: error
+          set -euo pipefail
+          apk=Scripis-v1.6.5.apk
+          url="https://raw.githubusercontent.com/$GH_REPO/cfca00512768211d3cb57e1403c9fd57ba2617e4"
+          curl --fail --location --retry 3 "$url/$apk" -o "$apk"
+          curl --fail --location --retry 3 "$url/$apk.sha256" -o "$apk.sha256"
+          sha256sum -c "$apk.sha256"
+          printf '%s  %s\n' 'f538a48c8557210c806115d005f67b0d905d94ce36bf4d5b8908f661af5766b6' "$apk" | sha256sum -c -
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify --print-certs "$apk" > cert.txt
+          grep -Fx 'Signer #1 certificate SHA-256 digest: d504620d0e54dbdf33d07a6aa27f044305c68ec990d10babe6ea41e6be7c7838' cert.txt
+          "$tools/aapt" dump badging "$apk" > package.txt
+          grep -F "package: name='dev.scripis'" package.txt | grep -F "versionCode='21'" | grep -F "versionName='1.6.5'"
+      - name: Publish verified release
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create v1.6.5 Scripis-v1.6.5.apk Scripis-v1.6.5.apk.sha256 --target '738949807c7d10c11be96ec47e2c578f12278f11' --title 'Scripis 1.6.5' --latest --notes 'Mempertahankan folder opsional AstcInPack dan seluruh isinya saat ZIP dirapikan. Struktur dan urutan Art, AstcInPack, Audio, UI tetap terjaga. ZIP tanpa AstcInPack tetap didukung. Sertifikat tanda tangan sama dengan 1.6.4.'
